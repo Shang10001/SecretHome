@@ -7273,20 +7273,26 @@ function clearStreamWatchdog() {
   }
 }
 
+// 首次响应可能需要排队或预处理长上下文。
+const STREAM_FIRST_DATA_TIMEOUT_MS = 180000;
+const STREAM_IDLE_TIMEOUT_MS = 120000;
+
+function checkStreamTimeout() {
+  if (!isStreaming || !_streamAbort || _streamAbort.signal.aborted) return;
+  // 后台计时不能代表网络已停止，回前台后再给连接一次等待机会。
+  if (document.visibilityState === 'hidden') return;
+  const limitMs = _streamHasReceivedData ? STREAM_IDLE_TIMEOUT_MS : STREAM_FIRST_DATA_TIMEOUT_MS;
+  if (Date.now() - _streamLastData < limitMs) return;
+  _streamTimeoutReason = _streamHasReceivedData
+    ? '连接等待超时：连续 2 分钟未收到新数据，服务端可能仍在处理'
+    : '连接等待超时：连续 3 分钟未收到数据，服务端可能仍在处理';
+  _streamAbort.abort();
+  clearStreamWatchdog();
+}
+
 function startStreamWatchdog() {
   clearStreamWatchdog();
-  _streamWatchdog = setInterval(() => {
-    if (!isStreaming || !_streamAbort) return;
-    const idleMs = Date.now() - _streamLastData;
-    const limitMs = _streamHasReceivedData ? 60000 : 45000;
-    if (idleMs >= limitMs) {
-      _streamTimeoutReason = _streamHasReceivedData
-        ? '回复中断：连续 60 秒没有收到新内容'
-        : '请求超时：45 秒内没有收到模型回复';
-      _streamAbort.abort();
-      clearStreamWatchdog();
-    }
-  }, 1000);
+  _streamWatchdog = setInterval(checkStreamTimeout, 1000);
 }
 
 function stopStreaming() {
@@ -7307,28 +7313,24 @@ async function regenerateResponse(index) {
   // If no index given, use last assistant message
   if (index === undefined) {
     for (let i = conv.messages.length - 1; i >= 0; i--) {
-      if (conv.messages[i].role === 'assistant') { index = i; break; }
+      if (conv.messages[i].role === 'assistant' && !conv.messages[i].deleted) { index = i; break; }
     }
   }
-  if (index === undefined || index < 1) return;
+  if (index === undefined || index < 1 || !conv.messages[index] || conv.messages[index].deleted) return;
 
   // Find the user message right before this assistant message
   let userIdx = index - 1;
-  while (userIdx >= 0 && conv.messages[userIdx].role !== 'user') userIdx--;
+  while (userIdx >= 0 && (conv.messages[userIdx].role !== 'user' || conv.messages[userIdx].deleted)) userIdx--;
   if (userIdx < 0) return;
 
   const userMsg = conv.messages[userIdx];
 
-  // Accumulate cost of messages being deleted so cost display doesn't roll back
-  if (!conv.deletedCost) conv.deletedCost = 0;
+  // 与删除消息一致，隐藏旧回复并保留用量和日期，供所有统计页面使用。
+  // 发送上下文和消息展示都会排除 deleted 消息。
   for (let i = index; i < conv.messages.length; i++) {
-    conv.deletedCost += conv.messages[i].usage?.cost || 0;
+    conv.messages[i].deleted = true;
   }
-
-  // Remove everything from the assistant message onward
-  conv.messages.splice(index);
-  // Also remove the user message (sendMessage will re-add it)
-  conv.messages.splice(userIdx, 1);
+  conv.messages[userIdx].deleted = true;
 
   // Put user message back into input
   const input = document.getElementById('userInput');
@@ -8846,6 +8848,10 @@ async function showStats() {
         tokOut += m.usage.completion_tokens || 0;
       }
     }
+    // 旧版重新生成只保留费用合计，没有日期，只能计入全部时间。
+    if (daysBack === null) {
+      cost += convs.reduce((sum, conv) => sum + (conv.deletedCost || 0), 0);
+    }
     const daySet = new Set();
     const convSet = new Set();
     for (const m of filtered) {
@@ -9571,17 +9577,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       // 3) 如果有未完成的自动云端备份进度，回到前台后再尝试一次
       retryPendingAutoBackupIfNeeded();
 
-      // 4) 页面回到前台时立即补做一次流式状态检查；常驻看门狗也会持续检查。
-      if (isStreaming && _streamAbort) {
-        const idleMs = Date.now() - _streamLastData;
-        const limitMs = _streamHasReceivedData ? 60000 : 45000;
-        if (idleMs >= limitMs) {
-          _streamTimeoutReason = _streamHasReceivedData
-            ? '回复中断：连续 60 秒没有收到新内容'
-            : '请求超时：45 秒内没有收到模型回复';
-          console.log('[lifecycle] stream stale, aborting');
-          _streamAbort.abort();
-        }
+      // Safari 可能暂停后台读取。恢复前台后等待网络数据，不按后台时长立即中断。
+      if (isStreaming && _streamAbort && !_streamAbort.signal.aborted) {
+        _streamLastData = Date.now();
+        startStreamWatchdog();
       }
 
       console.log('[lifecycle] visible: repaint + timers restored');
