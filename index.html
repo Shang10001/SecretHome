@@ -1105,6 +1105,10 @@ button.msg-status-dot:focus-visible {
 .asst-advanced-card .field:last-child { margin-bottom: 0; }
 .asst-advanced-card input,
 .asst-advanced-card select { background: var(--surface) !important; }
+.asst-routing-picker { display:flex; align-items:stretch; gap:8px; }
+.asst-routing-picker select { flex:1; min-width:0; }
+.asst-routing-picker .btn { flex:0 0 auto; width:auto; padding:0 12px; margin:0; white-space:nowrap; }
+.asst-routing-picker .btn:disabled { opacity:.5; cursor:default; }
 
 .new-conv-icon {
   display: block;
@@ -3468,6 +3472,29 @@ deepseek-chat"></textarea>
             </select>
             <div class="hint" id="asstCacheHint">自动模式下，非 Claude 模型不会强行发送 1 小时缓存参数。</div>
           </div>
+          <div class="field" id="asstRoutingField" style="display:none">
+            <label for="asstEditRoutingMode">供应商路由</label>
+            <select id="asstEditRoutingMode" onchange="updateAsstAdvancedHints()">
+              <option value="auto">自动选择</option>
+              <option value="sticky">保持同一供应商</option>
+              <option value="fixed">指定供应商</option>
+            </select>
+            <div class="hint" id="asstRoutingHint"></div>
+            <div id="asstRoutingFixedFields" style="display:none;margin-top:12px">
+              <label for="asstEditRoutingProvider">指定供应商</label>
+              <div class="asst-routing-picker">
+                <select id="asstEditRoutingProvider" onchange="onAsstRoutingChoiceChange()">
+                  <option value="">请选择供应商</option>
+                  <option value="__manual__">手动输入供应商 ID</option>
+                </select>
+                <button type="button" class="btn" id="asstRoutingRefresh" onclick="refreshAsstRoutingProviders()">刷新</button>
+              </div>
+              <div id="asstRoutingManualField" style="display:none;margin-top:8px">
+                <input id="asstRoutingManual" type="text" aria-label="供应商 ID" placeholder="例如 anthropic" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="onAsstRoutingManualInput()">
+              </div>
+              <div class="hint" id="asstRoutingStatus" role="status" aria-live="polite"></div>
+            </div>
+          </div>
           <div class="field">
             <label>回复长度上限</label>
             <input type="number" id="asstEditMaxTokens" value="4096" min="256" max="128000" inputmode="numeric">
@@ -3815,6 +3842,43 @@ function normalizeReasoningMode(value, legacyEnabled) {
   return legacyEnabled === true ? 'enabled' : 'auto';
 }
 
+function normalizeRoutingMode(value) {
+  return ['auto', 'sticky', 'fixed'].includes(value) ? value : 'auto';
+}
+
+function normalizeRoutingProviderSlug(value) {
+  const slug = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return slug.length <= 200 && /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/.test(slug) ? slug : '';
+}
+
+// 只修改 OpenRouter 路由参数，不改变消息内容、缓存策略或隐私限制。
+function applyOpenRouterRouting(body, { mode, providerSlug, family, cacheStrategy, forceZDR, denyDataCollection, sessionId }) {
+  const routing = normalizeRoutingMode(mode);
+  const provider = { ...body.provider };
+  if (routing === 'fixed') {
+    const slug = normalizeRoutingProviderSlug(providerSlug);
+    if (!slug) throw new Error('请先在编辑助手中选择有效的指定供应商');
+    delete provider.order;
+    provider.only = [slug];
+    provider.allow_fallbacks = false;
+  } else if (routing === 'sticky') {
+    // 手动 order 会覆盖 OpenRouter 的粘性路由，因此这里不发送 order。
+    delete provider.order;
+    provider.allow_fallbacks = true;
+  } else if (family === 'anthropic' && cacheStrategy !== 'off' && !forceZDR) {
+    // 自动选择保留旧版 Claude 缓存路由行为。
+    provider.order = ['Anthropic'];
+  }
+  if (forceZDR) provider.zdr = true;
+  if (denyDataCollection) provider.data_collection = 'deny';
+  if (Object.keys(provider).length) body.provider = provider;
+  else delete body.provider;
+  const id = String(sessionId || '').slice(0, 256);
+  if (id && (family === 'openai' || routing !== 'auto')) body.session_id = id;
+  if (id && family === 'openai') body.prompt_cache_key = id;
+  return body;
+}
+
 function normalizeAssistantRuntimeSettings(asst, data = state) {
   if (!asst) return asst;
   asst.cacheStrategy = normalizeCacheStrategy(asst.cacheStrategy, cacheStrategyFromLegacyTTL(data?.cacheTTL));
@@ -3827,6 +3891,8 @@ function normalizeAssistantRuntimeSettings(asst, data = state) {
   asst.reasoningEffort = normalizeReasoningEffort(asst.reasoningEffort, data?.reasoningEffort || 'auto');
   asst.forceZDR = !!asst.forceZDR;
   asst.denyDataCollection = !!asst.denyDataCollection;
+  asst.routingMode = normalizeRoutingMode(asst.routingMode);
+  asst.routingProvider = normalizeRoutingProviderSlug(asst.routingProvider);
   return asst;
 }
 
@@ -5338,6 +5404,170 @@ function getAsstEditSelectedModel() {
   return customModel || model;
 }
 
+// 只在指定供应商时查阅官方目录；不发起模型推理请求。
+const asstRouteCatalog = new Map();
+const asstRouteEditor = { key: null, choices: new Map(), options: [], status: '', busy: false, generation: 0, timer: null, controller: null };
+function cancelAsstRoutingQuery() {
+  asstRouteEditor.generation++;
+  clearTimeout(asstRouteEditor.timer);
+  asstRouteEditor.timer = null;
+  if (asstRouteEditor.controller) asstRouteEditor.controller.abort();
+  asstRouteEditor.controller = null;
+  asstRouteEditor.busy = false;
+}
+function getAsstRoutingContext() {
+  const providerId = document.getElementById('asstEditProvider').value;
+  const model = getAsstEditSelectedModel();
+  const cfg = getProviderConfig(providerId);
+  return { providerId, model, cfg, key: providerId + '\n' + model };
+}
+function getAsstRoutingChoice(key) {
+  if (!asstRouteEditor.choices.has(key)) asstRouteEditor.choices.set(key, { slug: '', manual: false });
+  return asstRouteEditor.choices.get(key);
+}
+function initAsstRoutingEditor(asst) {
+  cancelAsstRoutingQuery();
+  asstRouteEditor.key = null;
+  asstRouteEditor.choices = new Map();
+  const ctx = getAsstRoutingContext();
+  getAsstRoutingChoice(ctx.key).slug = normalizeRoutingProviderSlug(asst.routingProvider);
+  document.getElementById('asstEditRoutingMode').value = normalizeRoutingMode(asst.routingMode);
+}
+function renderAsstRoutingPicker() {
+  const key = asstRouteEditor.key;
+  if (!key) return;
+  const choice = getAsstRoutingChoice(key);
+  const select = document.getElementById('asstEditRoutingProvider');
+  select.innerHTML = '';
+  const add = (value, label) => {
+    const opt = document.createElement('option');
+    opt.value = value;
+    opt.textContent = label;
+    select.appendChild(opt);
+  };
+  add('', '请选择供应商');
+  for (const o of asstRouteEditor.options) add(o.slug, o.label);
+  const slug = normalizeRoutingProviderSlug(choice.slug);
+  if (slug && !asstRouteEditor.options.some(o => o.slug === slug)) add(slug, slug + '（已选）');
+  add('__manual__', '手动输入供应商 ID');
+  select.value = choice.manual ? '__manual__' : slug;
+  document.getElementById('asstRoutingManualField').style.display = choice.manual ? '' : 'none';
+  const manual = document.getElementById('asstRoutingManual');
+  if (manual.value !== choice.slug) manual.value = choice.slug;
+  document.getElementById('asstRoutingRefresh').disabled = asstRouteEditor.busy;
+  const status = asstRouteEditor.status;
+  const missing = !choice.manual && slug && !asstRouteEditor.busy && !asstRouteEditor.options.some(o => o.slug === slug);
+  document.getElementById('asstRoutingStatus').textContent = status + (missing ? ' 已选供应商未出现在当前名单中，保存后仍会严格指定它。' : '');
+}
+function onAsstRoutingChoiceChange() {
+  if (!asstRouteEditor.key) return;
+  const choice = getAsstRoutingChoice(asstRouteEditor.key);
+  const selected = document.getElementById('asstEditRoutingProvider').value;
+  choice.manual = selected === '__manual__';
+  if (!choice.manual) choice.slug = selected;
+  renderAsstRoutingPicker();
+  if (choice.manual) document.getElementById('asstRoutingManual').focus();
+}
+function onAsstRoutingManualInput() {
+  if (!asstRouteEditor.key) return;
+  getAsstRoutingChoice(asstRouteEditor.key).slug = document.getElementById('asstRoutingManual').value;
+}
+function parseAsstRoutingEndpoints(data) {
+  if (!Array.isArray(data?.data?.endpoints)) throw new Error('供应商名单格式异常');
+  const bySlug = new Map();
+  for (const ep of data.data.endpoints) {
+    const slug = normalizeRoutingProviderSlug(ep?.tag);
+    if (!slug || bySlug.has(slug)) continue;
+    const name = typeof ep.provider_name === 'string' ? ep.provider_name.trim() : '';
+    const label = name ? (name.toLowerCase() === slug ? name : name + ' · ' + slug) : slug;
+    bySlug.set(slug, { slug, label });
+  }
+  return [...bySlug.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+async function loadAsstRoutingProviders(ctx, generation) {
+  if (generation !== asstRouteEditor.generation || ctx.key !== asstRouteEditor.key) return;
+  const parts = ctx.model.split('/');
+  if (parts.length !== 2 || !parts.every(p => /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(p))) {
+    asstRouteEditor.busy = false;
+    asstRouteEditor.status = '无法按此模型查询供应商，可手动输入供应商 ID。';
+    renderAsstRoutingPicker();
+    return;
+  }
+  const controller = new AbortController();
+  asstRouteEditor.controller = controller;
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  const url = 'https://openrouter.ai/api/v1/models/' + parts.map(encodeURIComponent).join('/') + '/endpoints';
+  const options = { method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal };
+  // 只将官方 HTTPS 地址对应的密钥发给同一官方域名；代理密钥绝不转发。
+  let key = '';
+  try {
+    if (new URL(getProviderEndpoint(ctx.cfg)).origin === 'https://openrouter.ai') key = ctx.cfg.apiKey || '';
+  } catch (_) {}
+  try {
+    let response = await fetch(url, options);
+    if ((response.status === 401 || response.status === 403) && key) {
+      response = await fetch(url, { ...options, headers: { Authorization: 'Bearer ' + key } });
+    }
+    if (!response.ok) throw new Error('无法获取供应商名单');
+    const list = parseAsstRoutingEndpoints(await response.json());
+    if (generation !== asstRouteEditor.generation || ctx.key !== asstRouteEditor.key) return;
+    if (list.length) {
+      if (asstRouteCatalog.size >= 50) asstRouteCatalog.delete(asstRouteCatalog.keys().next().value);
+      asstRouteCatalog.set(ctx.key, { options: list, at: Date.now() });
+    }
+    asstRouteEditor.options = list;
+    asstRouteEditor.status = list.length ? '已获取 ' + list.length + ' 个供应商选项。实际可用性仍受账户和隐私限制影响。' : '未查到可选供应商，可刷新或手动输入 ID。';
+  } catch (_) {
+    if (generation !== asstRouteEditor.generation || ctx.key !== asstRouteEditor.key) return;
+    asstRouteEditor.status = '获取名单失败，可刷新或手动输入供应商 ID。';
+  } finally {
+    clearTimeout(timeout);
+    if (generation === asstRouteEditor.generation && ctx.key === asstRouteEditor.key) {
+      asstRouteEditor.controller = null;
+      asstRouteEditor.busy = false;
+      renderAsstRoutingPicker();
+    }
+  }
+}
+function startAsstRoutingQuery(ctx, force = false) {
+  cancelAsstRoutingQuery();
+  const cached = asstRouteCatalog.get(ctx.key);
+  asstRouteEditor.options = cached?.options || [];
+  if (!force && cached && Date.now() - cached.at < 5 * 60 * 1000) {
+    asstRouteEditor.status = '已获取 ' + cached.options.length + ' 个供应商选项。实际可用性仍受账户和隐私限制影响。';
+    renderAsstRoutingPicker();
+    return;
+  }
+  asstRouteEditor.busy = true;
+  asstRouteEditor.status = '正在获取供应商名单…';
+  renderAsstRoutingPicker();
+  const generation = asstRouteEditor.generation;
+  asstRouteEditor.timer = setTimeout(() => loadAsstRoutingProviders(ctx, generation), force ? 0 : 350);
+}
+function refreshAsstRoutingProviders() {
+  const ctx = getAsstRoutingContext();
+  if (asstRouteEditor.key === ctx.key) startAsstRoutingQuery(ctx, true);
+}
+function updateAsstRoutingEditor() {
+  const ctx = getAsstRoutingContext();
+  const mode = normalizeRoutingMode(document.getElementById('asstEditRoutingMode').value);
+  const supported = ctx.cfg?.kind === 'openrouter';
+  const fixed = supported && mode === 'fixed';
+  document.getElementById('asstRoutingField').style.display = supported ? '' : 'none';
+  document.getElementById('asstRoutingFixedFields').style.display = fixed ? '' : 'none';
+  document.getElementById('asstRoutingHint').textContent = {
+    auto: '沿用原有路由策略：Claude 开启显式缓存且未强制 ZDR 时优先 Anthropic，允许切换。',
+    sticky: '同一对话尽量沿用同一供应商；不可用时允许切换，并非永久锁定。',
+    fixed: '仅使用指定供应商；不可用时提示错误，不切换到其他供应商。'
+  }[mode];
+  const key = fixed ? ctx.key : null;
+  if (key !== asstRouteEditor.key) {
+    cancelAsstRoutingQuery();
+    asstRouteEditor.key = key;
+    if (fixed) startAsstRoutingQuery(ctx);
+  }
+}
+
 function updateAsstAdvancedHints() {
   const providerId = document.getElementById('asstEditProvider')?.value || getDefaultProviderId();
   const providerCfg = getProviderConfig(providerId);
@@ -5353,12 +5583,14 @@ function updateAsstAdvancedHints() {
   const dataCollectionHint = document.getElementById('asstDataCollectionHint');
   const forceZDR = document.getElementById('asstEditForceZDR')?.checked || false;
   const denyDataCollection = document.getElementById('asstEditDenyDataCollection')?.checked || false;
+  const routingMode = normalizeRoutingMode(document.getElementById('asstEditRoutingMode')?.value);
+  updateAsstRoutingEditor();
   if (cacheHint) {
     if (providerKind !== 'openrouter') {
       cacheHint.textContent = '当前供应商是 OpenAI 兼容接口，前端不会发送 OpenRouter 专用缓存参数。';
     } else if (family === 'anthropic') {
-      if (forceZDR && cacheStrategy !== 'off') {
-        cacheHint.textContent = '当前开启了 ZDR，不会强制锁定 Anthropic 官方端点；缓存命中可能变化。';
+      if (forceZDR && cacheStrategy !== 'off' && routingMode === 'auto') {
+        cacheHint.textContent = '当前开启了 ZDR，自动路由会筛选支持 ZDR 的端点；缓存命中可能变化。';
       } else {
         cacheHint.textContent = cacheStrategy === 'anthropic_1h'
           ? '当前是 Claude 模型，会发送 1 小时显式缓存参数。'
@@ -5602,6 +5834,7 @@ function showAsstEdit(asstId) {
   document.getElementById('asstEditReasoningEffort').value = getAssistantReasoningEffort(asst);
   document.getElementById('asstEditForceZDR').checked = isAssistantZDREnabled(asst);
   document.getElementById('asstEditDenyDataCollection').checked = isAssistantDataCollectionDenied(asst);
+  initAsstRoutingEditor(asst);
   updateAsstAdvancedHints();
   document.getElementById('asstEditSP').value = asst.systemPrompt || '';
   document.getElementById('asstEditChatSP').value = asst.chatSystemPrompt || '';
@@ -5740,6 +5973,17 @@ async function saveAsstEdit() {
   const customModel = document.getElementById('asstEditCustomModel').value.trim();
   if (!model && !customModel) { switchAsstEditTab('general'); alert('请选择模型或填写自定义模型 ID'); document.getElementById('asstEditModel').focus(); return; }
   const provider = document.getElementById('asstEditProvider').value;
+  const routeCtx = getAsstRoutingContext();
+  const routingMode = routeCtx.cfg?.kind === 'openrouter'
+    ? normalizeRoutingMode(document.getElementById('asstEditRoutingMode').value) : 'auto';
+  const routingProvider = routeCtx.cfg?.kind === 'openrouter'
+    ? normalizeRoutingProviderSlug(getAsstRoutingChoice(routeCtx.key).slug) : '';
+  if (routingMode === 'fixed' && !routingProvider) {
+    switchAsstEditTab('general');
+    alert('请先选择供应商，或填写有效的供应商 ID。');
+    document.getElementById('asstEditRoutingProvider').focus();
+    return;
+  }
   const systemPrompt = document.getElementById('asstEditSP').value;
   const chatSystemPrompt = document.getElementById('asstEditChatSP').value;
   const temperature = normalizeTemperatureValue(document.getElementById('asstEditTemperature').value, 0.7);
@@ -5770,6 +6014,8 @@ async function saveAsstEdit() {
     asst.reasoningEffort = reasoningEffort;
     asst.forceZDR = forceZDR;
     asst.denyDataCollection = denyDataCollection;
+    asst.routingMode = routingMode;
+    asst.routingProvider = routingProvider;
     asst.systemPrompt = systemPrompt;
     asst.chatSystemPrompt = chatSystemPrompt;
     asst.memoryEnabled = memoryEnabled;
@@ -5780,7 +6026,7 @@ async function saveAsstEdit() {
   } else {
     // Create new
     const id = 'asst_' + Date.now();
-    state.assistants[id] = { id, name, model, customModel, provider, temperature, cacheStrategy, maxTokens, contextLen, reasoningMode, reasoningEnabled: reasoningMode === 'enabled', reasoningEffort, forceZDR, denyDataCollection, systemPrompt, chatSystemPrompt, memoryEnabled, diaryEnabled, color };
+    state.assistants[id] = { id, name, model, customModel, provider, temperature, cacheStrategy, maxTokens, contextLen, reasoningMode, reasoningEnabled: reasoningMode === 'enabled', reasoningEffort, forceZDR, denyDataCollection, routingMode, routingProvider, systemPrompt, chatSystemPrompt, memoryEnabled, diaryEnabled, color };
     normalizeAssistantOrderForData(state);
     if (!state.assistantOrder.includes(id)) state.assistantOrder.push(id);
     if (editingAsstAvatar) state.assistants[id].avatar = editingAsstAvatar;
@@ -6156,6 +6402,8 @@ function deleteProviderEdit() {
       const models = getProviderModelList(fallback);
       a.model = models[0]?.value || '';
       a.customModel = '';
+      a.routingMode = 'auto';
+      a.routingProvider = '';
     }
   }
   normalizeProvidersForData(state);
@@ -6172,6 +6420,10 @@ function openModal(id, show) {
   document.getElementById(id).classList.toggle('active', show);
 }
 function closeModal(id) {
+  if (id === 'asstEditModal') {
+    cancelAsstRoutingQuery();
+    asstRouteEditor.key = null;
+  }
   document.getElementById(id).classList.remove('active');
 }
 
@@ -8102,6 +8354,10 @@ async function sendMessage() {
       showSettings();
       return;
     }
+    if (providerCfg.kind === 'openrouter' && asst.routingMode === 'fixed' && !normalizeRoutingProviderSlug(asst.routingProvider)) {
+      alert('请先在编辑助手 → 通用 → 高级参数中选择有效的指定供应商。');
+      return;
+    }
     if (!getProviderEndpoint(providerCfg)) {
       alert(`请先在设置中为「${providerDisplayName(asstProvider)}」填入 Endpoint 或 Base URL`);
       showSettings();
@@ -8266,27 +8522,17 @@ async function sendMessage() {
         const cacheCtl = { type: 'ephemeral' };
         if (asstCacheStrategy === 'anthropic_1h') cacheCtl.ttl = '1h';
         body.cache_control = cacheCtl;
-        // 只有未强制 ZDR 时才锁定 Anthropic 官方端点；ZDR 需要让 OpenRouter 自己筛选可用端点。
-        if (!asstForceZDR) body.provider = { order: ['Anthropic'] };
       }
-      // Google Gemini: cache_control breakpoint already placed on messages above
-      // OpenAI：同一对话使用固定标识，帮助 OpenRouter 保持粘性路由，
-      // 并帮助 OpenAI 将相同前缀尽量送到已有缓存的机器。
-      // 这不会改变实际消息内容，也不会影响 Claude / Gemini。
-      if (currentProvider === 'openai') {
-        const cacheSessionId = String(conv.id || state.activeConvId || '').slice(0, 256);
-        if (cacheSessionId) {
-          body.session_id = cacheSessionId;
-          body.prompt_cache_key = cacheSessionId;
-        }
-      }
-      // Other providers rely on their own implicit caching
-
-      if (asstForceZDR || asstDenyDataCollection) {
-        body.provider = body.provider || {};
-        if (asstForceZDR) body.provider.zdr = true;
-        if (asstDenyDataCollection) body.provider.data_collection = 'deny';
-      }
+      // Google Gemini: cache_control breakpoint already placed on messages above.
+      applyOpenRouterRouting(body, {
+        mode: asst.routingMode,
+        providerSlug: asst.routingProvider,
+        family: currentProvider,
+        cacheStrategy: asstCacheStrategy,
+        forceZDR: asstForceZDR,
+        denyDataCollection: asstDenyDataCollection,
+        sessionId: conv.id || state.activeConvId
+      });
 
       if (asstReasoningMode === 'enabled') {
         body.reasoning = (asstReasoningEffort && asstReasoningEffort !== 'auto')
@@ -9857,7 +10103,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Modal close on overlay click
   document.querySelectorAll('.modal-overlay').forEach(o => {
-    o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+    o.addEventListener('click', e => { if (e.target === o) closeModal(o.id); });
   });
 
   // ============ 持久化存储请求 ============
