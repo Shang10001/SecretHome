@@ -7787,12 +7787,12 @@ async function regenerateResponse(index) {
 function getArchiveTools(asst) {
   const tools = [];
   if (asst?.memoryEnabled === true) tools.push({type:'function',function:{
-    name:'add_memory',description:'Optionally write one enduring memory you wish to preserve from this interaction. This is a write-only notebook kept by the user. You may choose not to write; do not duplicate its contents in the chat merely to announce the tool. You cannot retrieve previously saved entries.',
-    parameters:{type:'object',properties:{content:{type:'string',description:'The memory entry, in your own words.'}},required:['content'],additionalProperties:false}
+    name:'add_memory',description:'Optionally save a lasting memory. Write-only.',
+    parameters:{type:'object',properties:{content:{type:'string',description:'Memory text.'}},required:['content'],additionalProperties:false}
   }});
   if (asst?.diaryEnabled === true) tools.push({type:'function',function:{
-    name:'write_diary',description:'Optionally write one personal diary entry about this interaction, in your own words. This is a write-only diary kept by the user. A title is optional. You may choose not to write. Do not repeat the diary in the chat merely to announce the tool. You cannot retrieve previously saved entries.',
-    parameters:{type:'object',properties:{title:{type:'string',description:'Optional diary title.'},content:{type:'string',description:'The diary entry.'}},required:['content'],additionalProperties:false}
+    name:'write_diary',description:'Optionally write a personal diary entry. Write-only.',
+    parameters:{type:'object',properties:{title:{type:'string',description:'Optional title.'},content:{type:'string',description:'Diary text.'}},required:['content'],additionalProperties:false}
   }});
   return tools;
 }
