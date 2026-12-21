@@ -1528,12 +1528,22 @@ button.msg-status-dot:focus-visible {
 .favorite-card-header .favorite-group-icon { width:24px; height:24px; font-size:12px; }
 .favorite-card-header strong { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
 .favorite-card-header .favorite-folder-label { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--text2); background:var(--surface2); padding:3px 7px; border-radius:6px; max-width:45%; }
-.favorite-excerpt summary { cursor:pointer; list-style:none; }
-.favorite-excerpt summary::-webkit-details-marker { display:none; }
-.favorite-preview { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; white-space:pre-wrap; }
-.favorite-excerpt-toggle { display:inline-block; margin:6px 0 2px; font-size:12px; color:var(--accent); }
-.favorite-excerpt .favorite-collapse, .favorite-excerpt[open] .favorite-preview, .favorite-excerpt[open] .favorite-expand { display:none; }
-.favorite-excerpt[open] .favorite-collapse { display:inline; }
+/* 折叠与展开共享同一份已排版正文，仅改变可见高度。 */
+.favorite-excerpt { display:flex; flex-direction:column; min-width:0; }
+.favorite-excerpt-body { display:flow-root; min-width:0; overflow-wrap:anywhere; }
+.favorite-excerpt-body > :first-child { margin-top:0; }
+.favorite-excerpt-body > :last-child { margin-bottom:0; }
+.favorite-excerpt:not(.expanded) .favorite-excerpt-body {
+  max-height:7.4em; max-height:4lh; overflow:hidden; cursor:pointer;
+}
+.favorite-excerpt-toggle {
+  align-self:flex-start; display:block; border:0; background:transparent; margin:6px 0 2px;
+  padding:0; font-family:inherit; font-size:12px; line-height:1.6; color:var(--accent); cursor:pointer;
+}
+.favorite-excerpt.expanded .favorite-excerpt-toggle { order:-1; margin:0 0 6px; }
+@media (max-width:600px) {
+  .favorite-excerpt:not(.expanded) .favorite-excerpt-body { max-height:7.12em; max-height:4lh; }
+}
 .favorite-note { margin:12px 0 0 13px; padding:9px 11px; border-radius:8px; background:var(--surface2); color:var(--text2); font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .favorite-note strong { font-size:11px; color:var(--text3); display:block; margin-bottom:3px; }
 .favorite-actions { flex-wrap:wrap; }
@@ -6963,12 +6973,13 @@ function renderFavoriteCard(f, expandedIds) {
   const id = favoriteAttr(f.id);
   const chars = Array.from(content.slice(0, 450));
   const short = content.length <= 360 && chars.length <= 180 && content.split('\n').length <= 4;
+  const expanded = expandedIds.has(String(f.id));
+  const rendered = renderMd(content);
   const excerpt = short
-    ? '<div class="favorite-content">' + renderMd(content) + '</div>'
-    : '<details class="favorite-excerpt favorite-content" data-favorite-id="' + id + '"' + (expandedIds.has(String(f.id)) ? ' open' : '') + '><summary>' +
-      '<div class="favorite-preview">' + esc(chars.slice(0,220).join('') + (chars.length > 220 ? '…' : '')) + '</div>' +
-      '<span class="favorite-excerpt-toggle"><span class="favorite-expand">展开全文</span><span class="favorite-collapse">收起全文</span></span></summary>' +
-      '<div class="favorite-full-content">' + renderMd(content) + '</div></details>';
+    ? '<div class="favorite-content">' + rendered + '</div>'
+    : '<div class="favorite-excerpt favorite-content' + (expanded ? ' expanded' : '') + '" data-favorite-id="' + id + '">' +
+      '<div class="favorite-excerpt-body" onclick="expandFavoritePreview(this)">' + rendered + '</div>' +
+      '<button type="button" class="favorite-excerpt-toggle" aria-expanded="' + expanded + '" onclick="toggleFavoriteExcerpt(this)">' + (expanded ? '收起全文' : '展开全文') + '</button></div>';
   return '<article class="favorite-card"><div class="favorite-card-header">' + favoriteAssistantIcon(asst) +
     '<strong>' + esc(asst.name) + (asst.removed ? '（已删除）' : '') + '</strong>' +
     (folder ? '<span class="favorite-folder-label">' + esc(folder.name) + '</span>' : '') +
@@ -6981,12 +6992,28 @@ function renderFavoriteCard(f, expandedIds) {
     '<button class="favorite-action danger" data-id="' + id + '" onclick="removeFavorite(this.dataset.id)">取消收藏</button></div></article>';
 }
 
+function toggleFavoriteExcerpt(button) {
+  const excerpt = button.closest('.favorite-excerpt');
+  if (!excerpt) return;
+  const expanded = excerpt.classList.toggle('expanded');
+  button.setAttribute('aria-expanded', String(expanded));
+  button.textContent = expanded ? '收起全文' : '展开全文';
+}
+
+function expandFavoritePreview(body) {
+  const excerpt = body.closest('.favorite-excerpt');
+  if (excerpt && !excerpt.classList.contains('expanded')) {
+    const button = excerpt.querySelector('.favorite-excerpt-toggle');
+    if (button) toggleFavoriteExcerpt(button);
+  }
+}
+
 function renderFavorites(resetScroll = false) {
   const list = document.getElementById('favoritesList');
   const nav = document.getElementById('favoriteNav');
   if (!list || !nav) return;
   const oldScroll = resetScroll ? 0 : list.scrollTop;
-  const expanded = new Set(resetScroll ? [] : Array.from(list.querySelectorAll('details[open][data-favorite-id]'), el => el.dataset.favoriteId));
+  const expanded = new Set(resetScroll ? [] : Array.from(list.querySelectorAll('.favorite-excerpt.expanded[data-favorite-id]'), el => el.dataset.favoriteId));
   const search = document.getElementById('favoriteSearch');
   const terms = String(search?.value || '').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const favorites = ensureFavorites().filter(f => f && typeof f === 'object').slice().sort((a,b) => (b.savedAt || 0) - (a.savedAt || 0));
