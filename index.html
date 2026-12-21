@@ -914,6 +914,58 @@ button.msg-status-dot:focus-visible {
 }
 
 /* Assistant edit form */
+#asstEditModal > .modal {
+  display: flex;
+  flex-direction: column;
+  height: 85vh;
+  height: 85dvh;
+  overflow: hidden;
+}
+#asstEditTitle { flex-shrink: 0; margin-bottom: 14px; }
+#asstEditModal .asst-edit-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.asst-edit-tabs { flex-shrink: 0; margin-bottom: 14px; }
+.asst-edit-tabs .tab { font-size: 14px; padding: 10px 0; }
+.asst-edit-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.asst-edit-panel[hidden] { display: none; }
+#asstEditPanelPrompt { display: flex; flex-direction: column; }
+#asstEditPanelPrompt[hidden] { display: none; }
+#asstEditPanelPrompt .field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+#asstEditPanelPrompt .sp-mode-tabs,
+#asstEditPanelPrompt .hint { flex-shrink: 0; }
+#asstEditPanelPrompt textarea {
+  flex: 1;
+  min-height: 180px;
+}
+#asstEditModal .asst-edit-form > .btn-row {
+  flex-shrink: 0;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.asst-memory-empty {
+  padding: 28px 8px;
+  text-align: center;
+  color: var(--text3);
+  font-size: 13px;
+}
+@media (min-width: 600px) {
+  #asstEditModal > .modal { height: 80vh; height: 80dvh; }
+}
 .asst-edit-form .field { margin-bottom: 16px; }
 .sp-mode-tabs { display: flex; gap: 2px; margin-bottom: 6px; }
 .sp-mode-tabs button { flex: 1; padding: 6px 0; border: 1px solid var(--border); border-radius: 8px 8px 0 0; background: var(--bg); color: var(--text3); font-size: 13px; cursor: pointer; border-bottom: none; }
@@ -3327,116 +3379,127 @@ deepseek-chat"></textarea>
   <div class="modal">
     <h2 id="asstEditTitle">新助手 <button onclick="closeModal('asstEditModal')">&#10005;</button></h2>
     <div class="asst-edit-form">
-      <div class="field">
-        <label>头像</label>
-        <div class="avatar-edit-row">
-          <div class="avatar-edit-preview" id="asstAvatarPreview">?</div>
-          <button class="btn" onclick="document.getElementById('asstAvatarPicker').click()">选择图片</button>
-          <button class="btn" id="asstAvatarRemoveBtn" onclick="removeAsstAvatar()" style="display:none;color:var(--red);">移除</button>
+      <div class="tabs asst-edit-tabs" role="tablist" aria-label="助手设置">
+        <button type="button" class="tab active" id="asstEditTabGeneral" role="tab" aria-selected="true" aria-controls="asstEditPanelGeneral" data-asst-edit-tab="general" onclick="switchAsstEditTab('general')">通用</button>
+        <button type="button" class="tab" id="asstEditTabPrompt" role="tab" aria-selected="false" aria-controls="asstEditPanelPrompt" data-asst-edit-tab="prompt" onclick="switchAsstEditTab('prompt')">提示词</button>
+        <button type="button" class="tab" id="asstEditTabMemory" role="tab" aria-selected="false" aria-controls="asstEditPanelMemory" data-asst-edit-tab="memory" onclick="switchAsstEditTab('memory')">记忆</button>
+      </div>
+      <div class="asst-edit-panel" id="asstEditPanelGeneral" role="tabpanel" aria-labelledby="asstEditTabGeneral" data-asst-edit-panel="general">
+        <div class="field">
+          <label>头像</label>
+          <div class="avatar-edit-row">
+            <div class="avatar-edit-preview" id="asstAvatarPreview">?</div>
+            <button class="btn" onclick="document.getElementById('asstAvatarPicker').click()">选择图片</button>
+            <button class="btn" id="asstAvatarRemoveBtn" onclick="removeAsstAvatar()" style="display:none;color:var(--red);">移除</button>
+          </div>
+          <input type="file" id="asstAvatarPicker" accept="image/*" style="display:none" onchange="handleAsstAvatarPick(event)">
+          <div class="hint">不设置则显示名字首字 + 助手颜色</div>
         </div>
-        <input type="file" id="asstAvatarPicker" accept="image/*" style="display:none" onchange="handleAsstAvatarPick(event)">
-        <div class="hint">不设置则显示名字首字 + 助手颜色</div>
-      </div>
-      <div class="field">
-        <label>名称</label>
-        <input type="text" id="asstEditName" placeholder="给助手起个名字...">
-      </div>
-      <div class="field">
-        <label>颜色</label>
-        <div class="asst-color-picker" id="asstColorPicker"></div>
-      </div>
-      <div class="field">
-        <label>API Provider</label>
-        <select id="asstEditProvider" onchange="onProviderChange()">
-          <option value="openrouter">OpenRouter</option>
-          <option value="siliconflow">SiliconFlow</option>
-          <option value="deepseek">DeepSeek</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>模型</label>
-        <select id="asstEditModel" onchange="updateAsstAdvancedHints()">
-          <option value="">(使用自定义模型)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>自定义模型 ID (可选)</label>
-        <input type="text" id="asstEditCustomModel" placeholder="留空则使用上面选择的模型" oninput="updateAsstAdvancedHints()">
-        <div class="hint">如需使用列表中没有的模型，在此输入完整 ID</div>
-      </div>
-      <div class="field">
-        <label>Temperature</label>
-        <input type="number" id="asstEditTemperature" value="0.7" min="0" max="2" step="0.1" inputmode="decimal">
-        <div class="hint">数值越低越稳定，越高越发散。明确开启推理时，此项会被忽略。</div>
-      </div>
+        <div class="field">
+          <label>名称</label>
+          <input type="text" id="asstEditName" placeholder="给助手起个名字...">
+        </div>
+        <div class="field">
+          <label>颜色</label>
+          <div class="asst-color-picker" id="asstColorPicker"></div>
+        </div>
+        <div class="field">
+          <label>API Provider</label>
+          <select id="asstEditProvider" onchange="onProviderChange()">
+            <option value="openrouter">OpenRouter</option>
+            <option value="siliconflow">SiliconFlow</option>
+            <option value="deepseek">DeepSeek</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>模型</label>
+          <select id="asstEditModel" onchange="updateAsstAdvancedHints()">
+            <option value="">(使用自定义模型)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>自定义模型 ID (可选)</label>
+          <input type="text" id="asstEditCustomModel" placeholder="留空则使用上面选择的模型" oninput="updateAsstAdvancedHints()">
+          <div class="hint">如需使用列表中没有的模型，在此输入完整 ID</div>
+        </div>
+        <div class="field">
+          <label>Temperature</label>
+          <input type="number" id="asstEditTemperature" value="0.7" min="0" max="2" step="0.1" inputmode="decimal">
+          <div class="hint">数值越低越稳定，越高越发散。明确开启推理时，此项会被忽略。</div>
+        </div>
 
-      <div class="asst-advanced-title">高级参数</div>
-      <div class="asst-advanced-card">
-        <div class="field">
-          <label>缓存策略</label>
-          <select id="asstEditCacheStrategy" onchange="updateAsstAdvancedHints()">
-            <option value="auto">自动（按模型/供应商默认）</option>
-            <option value="anthropic_1h">Claude 1小时缓存</option>
-            <option value="off">关闭显式缓存</option>
-          </select>
-          <div class="hint" id="asstCacheHint">自动模式下，非 Claude 模型不会强行发送 1 小时缓存参数。</div>
-        </div>
-        <div class="field">
-          <label>回复长度上限</label>
-          <input type="number" id="asstEditMaxTokens" value="4096" min="256" max="128000" inputmode="numeric">
-          <div class="hint">限制单次回复最多生成多少 token；设太低时回复可能提前停止。</div>
-        </div>
-        <div class="field">
-          <label>上下文消息数</label>
-          <input type="number" id="asstEditContextLen" value="0" min="0" max="9999" step="2" inputmode="numeric">
-          <div class="hint">发送最近 N 条消息作为上下文，0 = 不限制（发送全部）。System Prompt 始终发送。</div>
-        </div>
-        <div class="field">
-          <label>推理模式</label>
-          <select id="asstEditReasoningMode" onchange="updateAsstAdvancedHints()">
-            <option value="auto">自动（使用模型默认行为）</option>
-            <option value="enabled">开启（明确要求模型思考）</option>
-            <option value="disabled">关闭（明确要求模型不思考）</option>
-          </select>
-          <div class="hint" id="asstReasoningHint">自动模式不发送推理开关；模型会按自己的默认方式决定。</div>
-        </div>
-        <div class="field" id="asstReasoningEffortField">
-          <label>思考力度</label>
-          <select id="asstEditReasoningEffort">
-            <option value="auto">Auto — 自动</option>
-            <option value="low">Low — 轻度思考</option>
-            <option value="medium">Medium — 中等思考</option>
-            <option value="high">High — 深度思考</option>
-            <option value="max">Max — 最大力度</option>
-          </select>
-          <div class="hint">自动 = 只开启思考，不强制指定力度；不支持的模型会忽略。</div>
-        </div>
-        <div class="field">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-            <input type="checkbox" id="asstEditForceZDR" style="accent-color:var(--accent);width:16px;height:16px;" onchange="updateAsstAdvancedHints()">
-            强制 ZDR（零数据保留）
-          </label>
-          <div class="hint" id="asstZDRHint">仅 OpenRouter 生效。开启后只走支持零数据保留的端点；如果没有可用端点，请求会失败。</div>
-        </div>
-        <div class="field">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-            <input type="checkbox" id="asstEditDenyDataCollection" style="accent-color:var(--accent);width:16px;height:16px;" onchange="updateAsstAdvancedHints()">
-            禁止数据收集
-          </label>
-          <div class="hint" id="asstDataCollectionHint">仅 OpenRouter 生效。开启后会排除可能收集/训练数据的端点；它和 ZDR 不是同一个限制。</div>
+        <div class="asst-advanced-title">高级参数</div>
+        <div class="asst-advanced-card">
+          <div class="field">
+            <label>缓存策略</label>
+            <select id="asstEditCacheStrategy" onchange="updateAsstAdvancedHints()">
+              <option value="auto">自动（按模型/供应商默认）</option>
+              <option value="anthropic_1h">Claude 1小时缓存</option>
+              <option value="off">关闭显式缓存</option>
+            </select>
+            <div class="hint" id="asstCacheHint">自动模式下，非 Claude 模型不会强行发送 1 小时缓存参数。</div>
+          </div>
+          <div class="field">
+            <label>回复长度上限</label>
+            <input type="number" id="asstEditMaxTokens" value="4096" min="256" max="128000" inputmode="numeric">
+            <div class="hint">限制单次回复最多生成多少 token；设太低时回复可能提前停止。</div>
+          </div>
+          <div class="field">
+            <label>上下文消息数</label>
+            <input type="number" id="asstEditContextLen" value="0" min="0" max="9999" step="2" inputmode="numeric">
+            <div class="hint">发送最近 N 条消息作为上下文，0 = 不限制（发送全部）。System Prompt 始终发送。</div>
+          </div>
+          <div class="field">
+            <label>推理模式</label>
+            <select id="asstEditReasoningMode" onchange="updateAsstAdvancedHints()">
+              <option value="auto">自动（使用模型默认行为）</option>
+              <option value="enabled">开启（明确要求模型思考）</option>
+              <option value="disabled">关闭（明确要求模型不思考）</option>
+            </select>
+            <div class="hint" id="asstReasoningHint">自动模式不发送推理开关；模型会按自己的默认方式决定。</div>
+          </div>
+          <div class="field" id="asstReasoningEffortField">
+            <label>思考力度</label>
+            <select id="asstEditReasoningEffort">
+              <option value="auto">Auto — 自动</option>
+              <option value="low">Low — 轻度思考</option>
+              <option value="medium">Medium — 中等思考</option>
+              <option value="high">High — 深度思考</option>
+              <option value="max">Max — 最大力度</option>
+            </select>
+            <div class="hint">自动 = 只开启思考，不强制指定力度；不支持的模型会忽略。</div>
+          </div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="asstEditForceZDR" style="accent-color:var(--accent);width:16px;height:16px;" onchange="updateAsstAdvancedHints()">
+              强制 ZDR（零数据保留）
+            </label>
+            <div class="hint" id="asstZDRHint">仅 OpenRouter 生效。开启后只走支持零数据保留的端点；如果没有可用端点，请求会失败。</div>
+          </div>
+          <div class="field">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="asstEditDenyDataCollection" style="accent-color:var(--accent);width:16px;height:16px;" onchange="updateAsstAdvancedHints()">
+              禁止数据收集
+            </label>
+            <div class="hint" id="asstDataCollectionHint">仅 OpenRouter 生效。开启后会排除可能收集/训练数据的端点；它和 ZDR 不是同一个限制。</div>
+          </div>
         </div>
       </div>
-      <div class="field">
-        <label>System Prompt</label>
-        <div class="sp-mode-tabs">
-          <button class="active" onclick="switchSPTab('rp')">角色扮演</button>
-          <button onclick="switchSPTab('chat')">聊天</button>
+      <div class="asst-edit-panel" id="asstEditPanelPrompt" role="tabpanel" aria-labelledby="asstEditTabPrompt" data-asst-edit-panel="prompt" hidden>
+        <div class="field">
+          <div class="sp-mode-tabs">
+            <button class="active" onclick="switchSPTab('rp')">角色扮演</button>
+            <button onclick="switchSPTab('chat')">聊天</button>
+          </div>
+          <textarea id="asstEditSP" aria-label="角色扮演提示词" placeholder="角色设定..." oninput="updateAsstSPCounter()"></textarea>
+          <textarea id="asstEditChatSP" aria-label="聊天提示词" placeholder="聊天模式下的设定（留空则复用角色扮演的）..." oninput="updateAsstSPCounter()" style="display:none"></textarea>
+          <div class="hint" style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="asstSPCounterText">0 字符 · ~0 tokens</span>
+          </div>
         </div>
-        <textarea id="asstEditSP" placeholder="角色设定..." oninput="updateAsstSPCounter()"></textarea>
-        <textarea id="asstEditChatSP" placeholder="聊天模式下的设定（留空则复用角色扮演的）..." oninput="updateAsstSPCounter()" style="display:none"></textarea>
-        <div class="hint" style="display:flex;justify-content:space-between;align-items:center;">
-          <span id="asstSPCounterText">0 字符 · ~0 tokens</span>
-        </div>
+      </div>
+      <div class="asst-edit-panel" id="asstEditPanelMemory" role="tabpanel" aria-labelledby="asstEditTabMemory" data-asst-edit-panel="memory" hidden>
+        <div class="asst-memory-empty">记忆功能待添加</div>
       </div>
       <div class="btn-row">
         <button class="btn primary" onclick="saveAsstEdit()">保存</button>
@@ -5389,6 +5452,18 @@ function updateAsstAdvancedHints() {
   }
 }
 
+function switchAsstEditTab(tab) {
+  const modal = document.getElementById('asstEditModal');
+  modal.querySelectorAll('[data-asst-edit-tab]').forEach(button => {
+    const selected = button.dataset.asstEditTab === tab;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', String(selected));
+  });
+  modal.querySelectorAll('[data-asst-edit-panel]').forEach(panel => {
+    panel.hidden = panel.dataset.asstEditPanel !== tab;
+  });
+}
+
 function showAsstEdit(asstId) {
   editingAsstId = asstId || null;
   const isNew = !asstId;
@@ -5436,7 +5511,13 @@ function showAsstEdit(asstId) {
   ).join('');
 
   updateAsstSPCounter();
+  switchAsstEditTab('general');
   openModal('asstEditModal', true);
+  document.querySelectorAll('#asstEditModal [data-asst-edit-panel]').forEach(panel => {
+    panel.scrollTop = 0;
+  });
+  document.getElementById('asstEditSP').scrollTop = 0;
+  document.getElementById('asstEditChatSP').scrollTop = 0;
 }
 
 function pickAsstColor(el, color) {
@@ -5537,11 +5618,11 @@ function updateAsstSPCounter() {
 
 async function saveAsstEdit() {
   const name = document.getElementById('asstEditName').value.trim();
-  if (!name) { alert('请输入助手名称'); return; }
+  if (!name) { switchAsstEditTab('general'); alert('请输入助手名称'); document.getElementById('asstEditName').focus(); return; }
 
   const model = document.getElementById('asstEditModel').value;
   const customModel = document.getElementById('asstEditCustomModel').value.trim();
-  if (!model && !customModel) { alert('请选择模型或填写自定义模型 ID'); return; }
+  if (!model && !customModel) { switchAsstEditTab('general'); alert('请选择模型或填写自定义模型 ID'); document.getElementById('asstEditModel').focus(); return; }
   const provider = document.getElementById('asstEditProvider').value;
   const systemPrompt = document.getElementById('asstEditSP').value;
   const chatSystemPrompt = document.getElementById('asstEditChatSP').value;
