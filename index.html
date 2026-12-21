@@ -1894,8 +1894,8 @@ button.msg-status-dot:focus-visible {
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
-/* ========== WEBDAV ========== */
-.webdav-status {
+/* ========== CONNECTION STATUS ========== */
+.connection-status {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1907,15 +1907,15 @@ button.msg-status-dot:focus-visible {
   font-size: 13px;
   color: var(--text2);
 }
-.webdav-status .dot {
+.connection-status .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
-.webdav-status .dot.ok { background: var(--green); }
-.webdav-status .dot.err { background: var(--red); }
-.webdav-status .dot.idle { background: var(--text3); }
+.connection-status .dot.ok { background: var(--green); }
+.connection-status .dot.err { background: var(--red); }
+.connection-status .dot.idle { background: var(--text3); }
 .btn-row-wrap {
   display: flex;
   flex-wrap: wrap;
@@ -1923,45 +1923,6 @@ button.msg-status-dot:focus-visible {
   margin-top: 12px;
 }
 .btn-row-wrap .btn { flex: none; padding: 8px 16px; font-size: 13px; }
-.restore-options {
-  margin-top: 14px;
-  padding: 14px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  display: none;
-}
-.restore-options.active { display: block; }
-.restore-options h3 {
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 10px;
-  color: var(--text);
-}
-.radio-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.radio-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text);
-}
-.radio-item input[type="radio"] {
-  margin-top: 3px;
-  accent-color: var(--accent);
-}
-.radio-item .radio-desc {
-  font-size: 12px;
-  color: var(--text3);
-  margin-top: 2px;
-}
-
 /* ========== RESPONSIVE ========== */
 @media (min-width: 600px) {
   .modal {
@@ -3021,25 +2982,17 @@ html, body, .header, .messages, .input-area, .msg-content, .modal, .cache-indica
       <button class="icon-btn" onclick="showStats()" title="统计">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
       </button>
-      <button class="icon-btn" id="quickBackupBtn" onclick="toggleQuickBackupMenu(event)" title="本地备份">
+      <button class="icon-btn" id="quickBackupBtn" onclick="toggleQuickBackupMenu(event)" title="本地备份" aria-label="本地备份" aria-controls="quickBackupMenu" aria-expanded="false">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </button>
-      <div class="conv-context-menu" id="quickBackupMenu">
-        <button class="conv-context-menu-item" onclick="exportLocalBackup(); closeQuickBackupMenu();">
-          <span class="ctx-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
-          保存到本地
-        </button>
-        <button class="conv-context-menu-item" onclick="document.getElementById('importFile').click(); closeQuickBackupMenu();">
-          <span class="ctx-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
-          从本地导入
-        </button>
-      </div>
-      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importLocalBackup(event)">
       <button class="icon-btn" onclick="showSettings()" title="设置">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
     <div class="header-actions" id="convHeaderActions" style="display:none">
+      <button class="icon-btn" id="convQuickBackupBtn" onclick="toggleQuickBackupMenu(event)" title="本地备份" aria-label="本地备份" aria-controls="quickBackupMenu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
       <button class="icon-btn" onclick="newConversation()" title="新建对话">
         <svg class="new-conv-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M12 7v8M8 11h8"/></svg>
       </button>
@@ -3061,6 +3014,9 @@ html, body, .header, .messages, .input-area, .msg-content, .modal, .cache-indica
       <span class="chat-presence" id="chatPresence" title="暂无有效缓存">· offline</span>
     </div>
     <div class="chat-header-actions" id="chatHeaderActions">
+      <button class="icon-btn" id="chatQuickBackupBtn" onclick="toggleQuickBackupMenu(event)" title="本地备份" aria-label="本地备份" aria-controls="quickBackupMenu" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
       <button class="icon-btn" onclick="newConversation()" title="新建对话">
         <svg class="new-conv-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M12 7v8M8 11h8"/></svg>
       </button>
@@ -3069,6 +3025,19 @@ html, body, .header, .messages, .input-area, .msg-content, .modal, .cache-indica
       </button>
     </div>
   </div>
+
+  <!-- 本地备份菜单：三个顶栏共用 -->
+  <div class="conv-context-menu" id="quickBackupMenu">
+    <button class="conv-context-menu-item" onclick="exportLocalBackup(); closeQuickBackupMenu();">
+      <span class="ctx-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+      保存到本地
+    </button>
+    <button class="conv-context-menu-item" onclick="document.getElementById('importFile').click(); closeQuickBackupMenu();">
+      <span class="ctx-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+      从本地导入
+    </button>
+  </div>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importLocalBackup(event)">
 
   <!-- CONTEXT USAGE BAR -->
   <div class="ctx-bar" id="ctxBar" style="display:none">
@@ -3216,7 +3185,7 @@ html, body, .header, .messages, .input-area, .msg-content, .modal, .cache-indica
         <div class="hint">主动唤醒会读取这里的设定；普通前端聊天会优先使用当前助手的设定，并同步交给 VPS。</div>
       </div>
 
-      <div class="webdav-status" id="companionStatusBox">
+      <div class="connection-status" id="companionStatusBox">
         <span class="dot idle" id="companionStatusDot"></span>
         <span id="companionStatusText">未连接</span>
       </div>
@@ -3246,84 +3215,13 @@ html, body, .header, .messages, .input-area, .msg-content, .modal, .cache-indica
 
     <!-- BACKUP TAB -->
     <div class="tab-panel" id="tab-backup">
-      <div class="webdav-status" id="webdavStatus">
-        <span class="dot idle" id="webdavDot"></span>
-        <span id="webdavStatusText">未配置</span>
+      <h3 style="font-size:14px;font-weight:600;margin-bottom:10px;color:var(--text);">本地备份</h3>
+      <div class="hint">导出完整备份文件（包括对话、助手、提示词、记忆、日记及 API 配置），可手动保存到手机的「文件」或 iCloud 云盘。导入备份会覆盖当前数据。</div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn primary" onclick="exportLocalBackup()">保存到本地</button>
+        <button class="btn" onclick="document.getElementById('importFile').click()">从本地导入</button>
       </div>
-
-      <div class="field">
-        <label>WebDAV 服务器地址</label>
-        <input type="text" id="webdavUrl" placeholder="https://dav.jianguoyun.com/dav">
-        <div class="hint">支持坚果云（需配合 CORS 代理）、NextCloud、Synology 等</div>
-      </div>
-
-      <div class="field">
-        <label>CORS 代理地址</label>
-        <input type="text" id="webdavProxy" placeholder="https://your-proxy.onrender.com">
-        <div class="hint">坚果云等不支持 CORS 的服务需要通过代理中转，部署方法见 GitHub 说明</div>
-      </div>
-
-      <div class="field">
-        <label>用户名</label>
-        <input type="text" id="webdavUser" placeholder="your@email.com" autocomplete="off">
-      </div>
-
-      <div class="field">
-        <label>密码</label>
-        <input type="password" id="webdavPass" placeholder="应用专用密码" autocomplete="off">
-        <div class="hint">部分服务需使用应用专用密码</div>
-      </div>
-
-      <div class="field">
-        <label>备份路径</label>
-        <input type="text" id="webdavPath" placeholder="/SecretHome/" value="/SecretHome/">
-        <div class="hint">备份文件将保存到此目录下</div>
-      </div>
-
-      <div class="btn-row-wrap" style="flex-wrap:nowrap;">
-        <button class="btn" onclick="confirmRestore()" style="padding:8px 10px;font-size:12px;color:var(--red);">恢复备份</button>
-        <button class="btn" onclick="saveWebDAVSettings()" style="padding:8px 10px;font-size:12px;">保存配置</button>
-        <button class="btn" onclick="testWebDAV()" style="padding:8px 10px;font-size:12px;">测试连接</button>
-        <button class="btn primary" onclick="doBackup()" style="padding:8px 10px;font-size:12px;">立即备份</button>
-      </div>
-
-      <div class="restore-options" id="restoreOptions">
-        <h3>恢复备份</h3>
-        <div class="radio-group">
-          <label class="radio-item">
-            <input type="radio" name="restoreMode" value="overwrite" checked>
-            <div>
-              <div>完全覆盖</div>
-              <div class="radio-desc">用备份数据完全替换本地数据（慎用）</div>
-            </div>
-          </label>
-          <label class="radio-item">
-            <input type="radio" name="restoreMode" value="merge">
-            <div>
-              <div>智能合并</div>
-              <div class="radio-desc">保留本地已有数据，仅补充备份中有但本地没有的部分</div>
-            </div>
-          </label>
-        </div>
-        <div class="btn-row">
-          <button class="btn" onclick="toggleRestoreOptions()">取消</button>
-          <button class="btn primary" onclick="doRestore()">确认恢复</button>
-        </div>
-      </div>
-
-      <div class="field" style="margin-top:16px;">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" id="autoExportToggle" onchange="toggleAutoExport()" style="accent-color:var(--accent);width:16px;height:16px;">
-          启用自动云端备份
-        </label>
-        <div class="hint" style="margin:4px 0 0 24px;">累计新增消息达到指定数量后，自动同步到 WebDAV；只有云端上传成功后才会清零进度。</div>
-        <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
-          <span style="font-size:12px;color:var(--text2);white-space:nowrap;">每</span>
-          <input type="number" id="autoExportInterval" value="50" min="10" max="999" onchange="saveAutoExportSettings(true)" style="width:64px;padding:5px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:13px;text-align:center;outline:none;">
-          <span style="font-size:12px;color:var(--text2);white-space:nowrap;">条消息自动备份一次</span>
-        </div>
-        <div id="lastBackupInfo" style="font-size:11px;color:var(--text3);margin-top:6px;font-family:var(--mono);"></div>
-      </div>
+      <div id="lastBackupInfo" style="font-size:11px;color:var(--text3);margin-top:10px;font-family:var(--mono);"></div>
 
       <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
       <h3 style="font-size:14px;font-weight:600;margin-bottom:10px;color:var(--text);">从 Kelivo 导入</h3>
@@ -3751,16 +3649,8 @@ function defaultState() {
     conversations: {},   // { id: { id, title, created, msgCount, assistantId } } — NO messages
     activeConvId: null,
     favorites: [],
-    webdav: { url: '', user: '', pass: '', path: '/SecretHome/', proxy: '' },
     companionControl: { url: '', secret: '', useChatBackend: false, pushEnabled: false },
-    autoExport: false,
-    autoExportInterval: 50,
-    // 自动云端备份进度：表示自上次云端备份成功后，新增了多少条消息。
-    msgsSinceExport: 0,
     lastLocalBackupTime: null,
-    lastCloudBackupTime: null,
-    lastCloudBackupError: '',
-    lastAutoExportCheckTime: null,
     reasoningMode: 'auto',
     reasoningEnabled: false,
     reasoningEffort: 'auto',
@@ -3979,6 +3869,8 @@ function syncLegacyProviderFields(data = state) {
 }
 
 function normalizeStateData(data) {
+  // 清除旧版本的云备份连接信息与后台同步状态，保留所有本地数据。
+  for (const key of ['webdav','autoExport','autoExportInterval','msgsSinceExport','lastCloudBackupTime','lastCloudBackupError','lastAutoExportCheckTime','lastBackupTime']) delete data[key];
   delete data.memories; // 忽略旧版本保留的记忆库字段。
   normalizeProvidersForData(data);
   normalizeAssistantOrderForData(data);
@@ -4021,25 +3913,6 @@ function getProviderModelList(providerId) {
 function providerDisplayName(providerId) {
   const cfg = getProviderConfig(providerId);
   return cfg?.name || providerId || '供应商';
-}
-
-function cloneProvidersWithoutApiKeys(providers) {
-  const out = {};
-  for (const [id, cfg] of Object.entries(providers || {})) {
-    out[id] = { ...cfg, apiKey: '' };
-  }
-  return out;
-}
-
-function mergeProviderSecrets(incomingProviders, currentProviders) {
-  const merged = {};
-  for (const [id, cfg] of Object.entries(incomingProviders || {})) {
-    merged[id] = { ...cfg };
-    if (!merged[id].apiKey && currentProviders?.[id]?.apiKey) {
-      merged[id].apiKey = currentProviders[id].apiKey;
-    }
-  }
-  return merged;
 }
 
 function migrateLegacyAccentForData(data) {
@@ -4587,89 +4460,6 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 2500);
 }
 
-// ============ AUTO EXPORT ============
-let autoExportInProgress = false;
-
-function readAutoExportInterval() {
-  const el = document.getElementById('autoExportInterval');
-  const raw = el ? el.value : state.autoExportInterval;
-  return clampNumber(raw, state.autoExportInterval || 50, 10, 999);
-}
-
-function saveAutoExportSettings(triggerRetry) {
-  const toggle = document.getElementById('autoExportToggle');
-  if (toggle) state.autoExport = !!toggle.checked;
-  state.autoExportInterval = readAutoExportInterval();
-  saveState();
-  updateLastBackupInfo();
-  if (triggerRetry) retryPendingAutoBackupIfNeeded();
-}
-
-function toggleAutoExport() {
-  saveAutoExportSettings(true);
-}
-
-async function checkAutoExport(newMessageCount = 1) {
-  if (!state.autoExport) return false;
-  const inc = Math.max(0, parseInt(newMessageCount, 10) || 0);
-  state.msgsSinceExport = Math.max(0, (parseInt(state.msgsSinceExport, 10) || 0) + inc);
-  state.lastAutoExportCheckTime = Date.now();
-  saveState();
-  updateLastBackupInfo();
-  try {
-    return await retryPendingAutoBackupIfNeeded();
-  } catch(e) {
-    console.warn('Auto backup check failed:', e);
-    state.lastCloudBackupError = '自动备份检查失败: ' + (e && e.message ? e.message : String(e));
-    saveState();
-    updateLastBackupInfo();
-    return false;
-  }
-}
-
-async function retryPendingAutoBackupIfNeeded() {
-  if (!state.autoExport || autoExportInProgress) return false;
-  const interval = clampNumber(state.autoExportInterval, 50, 10, 999);
-  const pending = parseInt(state.msgsSinceExport, 10) || 0;
-  if (pending < interval) return false;
-
-  const cfg = getWebDAVConfig();
-  if (!cfg) {
-    state.lastCloudBackupError = '未配置 WebDAV，自动云端备份未执行';
-    saveState();
-    setWebDAVStatus('err', state.lastCloudBackupError);
-    updateLastBackupInfo();
-    return false;
-  }
-  if (!cfg.proxy) {
-    state.lastCloudBackupError = '未配置 CORS 代理，自动云端备份未执行';
-    saveState();
-    setWebDAVStatus('err', state.lastCloudBackupError);
-    showToast('自动云端备份未执行：缺少代理');
-    updateLastBackupInfo();
-    return false;
-  }
-
-  autoExportInProgress = true;
-  setWebDAVStatus('idle', `自动备份中... (${pending}/${interval})`);
-  try {
-    const ok = await silentWebDAVBackup();
-    if (ok) {
-      // 只有云端上传真的成功，才清零待备份计数。
-      state.msgsSinceExport = 0;
-      state.lastCloudBackupError = '';
-      saveState();
-      updateLastBackupInfo();
-      return true;
-    }
-    saveState();
-    updateLastBackupInfo();
-    return false;
-  } finally {
-    autoExportInProgress = false;
-  }
-}
-
 function formatBackupTime(ts) {
   if (!ts) return '未记录';
   const d = new Date(ts);
@@ -4681,26 +4471,10 @@ function formatBackupTime(ts) {
 function updateLastBackupInfo() {
   const el = document.getElementById('lastBackupInfo');
   if (!el) return;
-  const interval = clampNumber(state.autoExportInterval, 50, 10, 999);
-  const pending = parseInt(state.msgsSinceExport, 10) || 0;
-  const lines = [
-    `上次本地备份：${formatBackupTime(state.lastLocalBackupTime)}`,
-    `上次云端备份：${formatBackupTime(state.lastCloudBackupTime)}`
-  ];
-  if (!state.lastLocalBackupTime && !state.lastCloudBackupTime && state.lastBackupTime) {
-    lines.push(`旧版备份记录：${formatBackupTime(state.lastBackupTime)}`);
-  }
-  if (state.autoExport) {
-    lines.push(`自动云端进度：${pending}/${interval} 条新增消息`);
-  }
-  if (state.lastCloudBackupError) {
-    lines.push(`云端状态：${state.lastCloudBackupError}`);
-  }
-  el.style.whiteSpace = 'pre-line';
-  el.textContent = lines.join('\n');
+  el.textContent = `上次本地备份：${formatBackupTime(state.lastLocalBackupTime)}`;
 }
 
-async function exportLocalBackup(silent) {
+async function exportLocalBackup() {
   // Load all conversations from IDB for export
   const allConvs = await loadAllConvsFromIDB();
   // Filter out empty conversations (no messages)
@@ -4732,12 +4506,7 @@ async function exportLocalBackup(silent) {
       reasoningEffort: state.reasoningEffort,
       conversations: filteredConvs,
       favorites: state.favorites || [],
-      autoExport: state.autoExport,
-      autoExportInterval: state.autoExportInterval,
-      msgsSinceExport: state.msgsSinceExport,
-      lastLocalBackupTime: state.lastLocalBackupTime,
-      lastCloudBackupTime: state.lastCloudBackupTime,
-      lastCloudBackupError: state.lastCloudBackupError
+      lastLocalBackupTime: Date.now()
     }
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -4752,14 +4521,8 @@ async function exportLocalBackup(silent) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  if (silent) {
-    showToast('自动备份已保存到下载');
-  } else {
-    showToast('备份文件已导出');
-  }
-  const backupTime = Date.now();
-  state.lastLocalBackupTime = backupTime;
-  state.lastBackupTime = backupTime; // 兼容旧版字段；界面会优先显示本地/云端分开的时间。
+  showToast('备份文件已导出');
+  state.lastLocalBackupTime = backup.data.lastLocalBackupTime;
   saveState();
   updateLastBackupInfo();
 }
@@ -4773,9 +4536,7 @@ function importLocalBackup(event) {
       const backup = JSON.parse(e.target.result);
       const data = backup.data;
       if (!data) { alert('文件格式无效'); return; }
-      if (!confirm('导入将覆盖当前所有数据（包括 API Key，WebDAV 配置不受影响），确定？')) return;
-      const keepWebdav = state.webdav;
-      const keepAutoExport = state.autoExport;
+      if (!confirm('导入将覆盖当前对话、助手、记忆、日记等数据（包括 API 配置），确定？')) return;
       state.providers = data.providers || {};
       state.providerOrder = data.providerOrder || state.providerOrder || defaultProviderOrder();
       state.apiKey = data.apiKey || state.apiKey;
@@ -4792,12 +4553,6 @@ function importLocalBackup(event) {
       state.reasoningEffort = data.reasoningEffort || 'auto';
       state.favorites = Array.isArray(data.favorites) ? data.favorites : [];
       state.lastLocalBackupTime = data.lastLocalBackupTime || state.lastLocalBackupTime || null;
-      state.lastCloudBackupTime = data.lastCloudBackupTime || state.lastCloudBackupTime || null;
-      state.lastCloudBackupError = data.lastCloudBackupError || '';
-      state.msgsSinceExport = Number.isFinite(parseInt(data.msgsSinceExport, 10)) ? parseInt(data.msgsSinceExport, 10) : (state.msgsSinceExport || 0);
-      state.autoExportInterval = data.autoExportInterval || state.autoExportInterval || 50;
-      state.webdav = keepWebdav;
-      state.autoExport = keepAutoExport;
 
       // Import assistants (v2) or migrate from v1
       if (data.assistants) {
@@ -4864,6 +4619,7 @@ function importLocalBackup(event) {
       if (!state.activeConvId) newConversation();
       renderMessages();
       updateHeaderAssistant();
+      updateLastBackupInfo();
       showToast('导入成功！' + (backup.timestamp || '').slice(0,19));
     } catch(err) {
       alert('导入失败: ' + err.message);
@@ -5545,18 +5301,6 @@ function archiveEntryDate(ts) {
 function archiveEntryId() {
   return 'entry_' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '_' + Math.random().toString(36).slice(2));
 }
-function mergeAssistantArchives(local, incoming) {
-  if (!local || !incoming) return;
-  const deleted = new Set([...(Array.isArray(local.archiveDeleted) ? local.archiveDeleted : []), ...(Array.isArray(incoming.archiveDeleted) ? incoming.archiveDeleted : [])]);
-  for (const kind of ['memory', 'diary']) {
-    const byId = new Map();
-    for (const item of [...archiveEntries(local, kind), ...archiveEntries(incoming, kind)]) {
-      if (item && typeof item.id === 'string' && !deleted.has(item.id) && !byId.has(item.id)) byId.set(item.id, item);
-    }
-    if (byId.size || Array.isArray(local[archiveKey(kind)]) || Array.isArray(incoming[archiveKey(kind)])) local[archiveKey(kind)] = Array.from(byId.values());
-  }
-  if (deleted.size) local.archiveDeleted = [...deleted];
-}
 let currentArchiveBook = 'memory';
 function initAsstArchiveEditor(asst) {
   document.getElementById('asstMemoryEnabled').checked = asst?.memoryEnabled === true;
@@ -6137,36 +5881,32 @@ function updateSPCounter() {
 function toggleQuickBackupMenu(e) {
   e.stopPropagation();
   const menu = document.getElementById('quickBackupMenu');
-  const btn = document.getElementById('quickBackupBtn');
+  const btn = e.currentTarget;
   if (menu.classList.contains('open')) {
     closeQuickBackupMenu();
     return;
   }
   const rect = btn.getBoundingClientRect();
   menu.style.top = (rect.bottom + 6) + 'px';
-  menu.style.right = (window.innerWidth - rect.right) + 'px';
+  menu.style.right = Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - 158)) + 'px';
   menu.style.left = 'auto';
   menu.classList.add('open');
+  btn.setAttribute('aria-expanded', 'true');
   // 点别处关闭
-  setTimeout(() => document.addEventListener('click', closeQuickBackupMenu, { once: true }), 0);
+  document.addEventListener('click', closeQuickBackupMenu);
 }
 function closeQuickBackupMenu() {
   document.getElementById('quickBackupMenu').classList.remove('open');
+  for (const btn of document.querySelectorAll('[aria-controls="quickBackupMenu"]')) {
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  document.removeEventListener('click', closeQuickBackupMenu);
 }
 
 // ============ SETTINGS ============
 function showSettings() {
   normalizeProvidersForData(state);
   renderProviderList();
-  // WebDAV
-  const wd = state.webdav || {};
-  document.getElementById('webdavUrl').value = wd.url || '';
-  document.getElementById('webdavUser').value = wd.user || '';
-  document.getElementById('webdavPass').value = wd.pass || '';
-  document.getElementById('webdavPath').value = wd.path || '/SecretHome/';
-  document.getElementById('webdavProxy').value = wd.proxy || '';
-  document.getElementById('autoExportToggle').checked = state.autoExport || false;
-  document.getElementById('autoExportInterval').value = state.autoExportInterval || 50;
   document.getElementById('timestampEnabled').checked = state.timestampEnabled !== false;
   document.getElementById('chatInstructionInput').value = (typeof state.chatInstruction === 'string') ? state.chatInstruction : CHAT_MODE_INSTRUCTION;
   const companionCfg = state.companionControl || {};
@@ -6195,12 +5935,8 @@ function saveSettings() {
     useChatBackend: companionUseChatEl ? companionUseChatEl.checked : !!(state.companionControl && state.companionControl.useChatBackend),
     pushEnabled: !!(state.companionControl && state.companionControl.pushEnabled)
   };
-  const aeToggle = document.getElementById('autoExportToggle');
-  if (aeToggle) state.autoExport = !!aeToggle.checked;
-  state.autoExportInterval = readAutoExportInterval();
   saveState();
   updateLastBackupInfo();
-  retryPendingAutoBackupIfNeeded();
   closeModal('settingsModal');
 }
 
@@ -6423,6 +6159,7 @@ function setMainHeaderMode(mode) {
 }
 
 function showRoleplayView() {
+  closeQuickBackupMenu();
   syncChatAppearance('roleplay');
   document.getElementById('chatHeader').style.display = 'none';
   document.querySelector('.header').style.display = '';
@@ -6434,6 +6171,7 @@ function showRoleplayView() {
 }
 
 function showContactsView() {
+  closeQuickBackupMenu();
   syncChatAppearance();
   document.getElementById('chatHeader').style.display = 'none';
   document.querySelector('.header').style.display = '';
@@ -6450,6 +6188,7 @@ function showContactsView() {
 }
 
 function showChatView() {
+  closeQuickBackupMenu();
   syncChatAppearance('chat');
   document.querySelector('.header').style.display = 'none';
   document.getElementById('chatHeader').style.display = '';
@@ -7944,7 +7683,6 @@ async function runArchiveToolTurn({body,apiUrl,apiHeaders,providerKind,conv,assi
   if (isVisible() && finalRound) updateCacheIndicator(finalRound.cached_tokens,finalRound.cache_write_tokens);
   saveArchiveOrigin(conv);
   if (isVisible()) renderMessages();
-  checkAutoExport(2);
 }
 
 async function sendMessage() {
@@ -8049,7 +7787,6 @@ async function sendMessage() {
       updateCacheIndicator(0, 0);
       saveState();
       renderMessages();
-      checkAutoExport(2);
     } catch(err) {
       if (typingEl) typingEl.remove();
       assistantMsg.content = '[VPS错误] ' + err.message;
@@ -8309,7 +8046,6 @@ async function sendMessage() {
     updateCacheIndicator(cached, cacheWrite);
     saveState();
     renderMessages();
-    checkAutoExport(2);
     }
 
   } catch(err) {
@@ -8343,7 +8079,6 @@ async function sendMessage() {
     if (archiveTools.length) {
       saveArchiveOrigin(conv);
       if (state._activeConvData === conv) renderMessages();
-      checkAutoExport(2);
     } else {
       saveState();
       renderMessages();
@@ -8957,420 +8692,6 @@ function switchSettingsTab(tabId, btn) {
   document.querySelectorAll('#settingsModal .tab-panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
   document.getElementById('tab-' + tabId).classList.add('active');
-}
-
-// ============ WEBDAV ============
-function saveWebDAVSettings() {
-  state.webdav = {
-    url: document.getElementById('webdavUrl').value.trim(),
-    user: document.getElementById('webdavUser').value.trim(),
-    pass: document.getElementById('webdavPass').value,
-    path: document.getElementById('webdavPath').value.trim() || '/SecretHome/',
-    proxy: document.getElementById('webdavProxy').value.trim()
-  };
-  const aeToggle = document.getElementById('autoExportToggle');
-  if (aeToggle) state.autoExport = !!aeToggle.checked;
-  state.autoExportInterval = readAutoExportInterval();
-  saveState();
-  updateLastBackupInfo();
-  setWebDAVStatus('idle', '配置已保存');
-  retryPendingAutoBackupIfNeeded();
-}
-
-function setWebDAVStatus(type, text) {
-  const dot = document.getElementById('webdavDot');
-  const label = document.getElementById('webdavStatusText');
-  dot.className = 'dot ' + type;
-  label.textContent = text;
-}
-
-function getWebDAVConfig() {
-  const wd = state.webdav || {};
-  if (!wd.url || !wd.user || !wd.pass) {
-    return null;
-  }
-  let base = wd.url.replace(/\/+$/, '');
-  let path = wd.path || '/SecretHome/';
-  if (!path.startsWith('/')) path = '/' + path;
-  if (!path.endsWith('/')) path += '/';
-  return { base, path, user: wd.user, pass: wd.pass, proxy: (wd.proxy || '').replace(/\/+$/, '') };
-}
-
-async function webdavRequest(method, url, body, contentType) {
-  const cfg = getWebDAVConfig();
-  if (!cfg) throw new Error('未配置 WebDAV');
-  const auth = 'Basic ' + btoa(cfg.user + ':' + cfg.pass);
-  const targetUrl = cfg.base + cfg.path + (url || '');
-
-  // 有代理 → 统一用 POST 发给代理，真正的方法通过 X-Method 传递
-  // （Safari 不支持跨域发送 PROPFIND 等非标准方法）
-  if (cfg.proxy) {
-    const headers = {
-      'X-Target-URL': targetUrl,
-      'X-Method': method,
-      'Authorization': auth
-    };
-    if (contentType) headers['Content-Type'] = contentType;
-    if (method === 'PROPFIND') headers['Depth'] = '1';
-    return await fetch(cfg.proxy + '/proxy', { method: 'POST', headers, body: body || undefined });
-  }
-  // 无代理 → 直连
-  const headers = { 'Authorization': auth };
-  if (contentType) headers['Content-Type'] = contentType;
-  if (method === 'PROPFIND') headers['Depth'] = '1';
-  return await fetch(targetUrl, { method, headers, body: body || undefined });
-}
-
-async function testWebDAV() {
-  try {
-    setWebDAVStatus('idle', '测试中...');
-    const cfg = getWebDAVConfig();
-    if (!cfg) { setWebDAVStatus('err', '请先填写 WebDAV 配置'); return; }
-    if (cfg.proxy) {
-      // 先检查代理是否在线
-      try {
-        const ping = await fetch(cfg.proxy + '/', { method: 'GET' });
-        if (!ping.ok) { setWebDAVStatus('err', '代理不可达 (' + ping.status + ')'); return; }
-      } catch(e) { setWebDAVStatus('err', '代理连接失败: ' + e.message); return; }
-    }
-    // PROPFIND 测试 WebDAV 连接
-    const resp = await webdavRequest('PROPFIND', '', null, null);
-    if (resp.ok || resp.status === 207) {
-      setWebDAVStatus('ok', '连接成功 (' + resp.status + ')' + (cfg.proxy ? ' [经代理]' : ''));
-    } else if (resp.status === 404) {
-      // 目录不存在，尝试创建
-      const mkResp = await webdavRequest('MKCOL', '', null, null);
-      if (mkResp.ok || mkResp.status === 201) {
-        setWebDAVStatus('ok', '连接成功，已创建目录' + (cfg.proxy ? ' [经代理]' : ''));
-      } else {
-        setWebDAVStatus('err', '目录不存在且无法创建 (' + mkResp.status + ')');
-      }
-    } else {
-      setWebDAVStatus('err', '连接失败 (' + resp.status + ')');
-    }
-  } catch(e) {
-    setWebDAVStatus('err', '网络错误: ' + e.message);
-  }
-}
-
-// 构建备份数据（共用逻辑）
-async function buildBackupData() {
-  const allConvs = await loadAllConvsFromIDB();
-  const filteredConvs = {};
-  for (const [id, conv] of Object.entries(allConvs)) {
-    if (conv.messages && conv.messages.length > 0) {
-      filteredConvs[id] = conv;
-    }
-  }
-  return {
-    version: 2,
-    timestamp: new Date().toISOString(),
-    data: {
-      // apiKey 不上传到云端，仅保留在本地备份中
-      providers: cloneProvidersWithoutApiKeys(state.providers),
-      providerOrder: state.providerOrder,
-      assistants: state.assistants,
-      assistantOrder: state.assistantOrder,
-      activeAssistantId: state.activeAssistantId,
-      cacheTTL: state.cacheTTL,
-      maxTokens: state.maxTokens,
-      temperature: state.temperature,
-      reasoningEnabled: state.reasoningEnabled,
-      reasoningEffort: state.reasoningEffort,
-      conversations: filteredConvs,
-      favorites: state.favorites || []
-    }
-  };
-}
-
-// 生成带时间戳的文件名
-function backupFilename() {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  return `backup_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
-}
-
-// 手动备份（点"立即备份"按钮）
-async function doBackup() {
-  try {
-    const cfg = getWebDAVConfig();
-    if (!cfg) { setWebDAVStatus('err', '请先填写 WebDAV 配置'); return; }
-    setWebDAVStatus('idle', '正在备份...');
-    const backup = await buildBackupData();
-    const json = JSON.stringify(backup, null, 2);
-    const filename = backupFilename();
-    const resp = await webdavRequest('PUT', filename, json, 'application/json');
-    if (resp.ok || resp.status === 201 || resp.status === 204) {
-      await cleanupOldBackups(5);
-      const backupTime = Date.now();
-      state.lastCloudBackupTime = backupTime;
-      state.lastCloudBackupError = '';
-      state.msgsSinceExport = 0;
-      state.lastBackupTime = backupTime; // 兼容旧版字段
-      saveState();
-      setWebDAVStatus('ok', '云端备份成功 (' + new Date().toLocaleTimeString() + ')');
-      updateLastBackupInfo();
-    } else {
-      state.lastCloudBackupError = '云端备份失败 (' + resp.status + ')';
-      saveState();
-      setWebDAVStatus('err', state.lastCloudBackupError);
-      updateLastBackupInfo();
-    }
-  } catch(e) {
-    state.lastCloudBackupError = '云端备份错误: ' + e.message;
-    saveState();
-    setWebDAVStatus('err', state.lastCloudBackupError);
-    updateLastBackupInfo();
-  }
-}
-
-// 静默自动备份（后台执行，不弹窗）
-async function silentWebDAVBackup() {
-  const cfg = getWebDAVConfig();
-  if (!cfg) {
-    state.lastCloudBackupError = '未配置 WebDAV，自动云端备份未执行';
-    saveState();
-    return false;
-  }
-  if (!cfg.proxy) {
-    state.lastCloudBackupError = '未配置 CORS 代理，自动云端备份未执行';
-    saveState();
-    return false;
-  }
-  try {
-    const backup = await buildBackupData();
-    const json = JSON.stringify(backup);
-    const filename = backupFilename();
-    const resp = await webdavRequest('PUT', filename, json, 'application/json');
-    if (resp.ok || resp.status === 201 || resp.status === 204) {
-      await cleanupOldBackups(5);
-      const backupTime = Date.now();
-      state.lastCloudBackupTime = backupTime;
-      state.lastCloudBackupError = '';
-      state.lastBackupTime = backupTime; // 兼容旧版字段
-      saveState();
-      setWebDAVStatus('ok', '自动云端备份成功 ' + new Date().toLocaleTimeString());
-      showToast('已同步到云端');
-      updateLastBackupInfo();
-      return true;
-    } else {
-      state.lastCloudBackupError = '自动云端备份失败 (' + resp.status + ')';
-      saveState();
-      setWebDAVStatus('err', state.lastCloudBackupError);
-      updateLastBackupInfo();
-      return false;
-    }
-  } catch(e) {
-    console.warn('Silent WebDAV backup failed:', e);
-    state.lastCloudBackupError = '自动云端备份错误: ' + e.message;
-    saveState();
-    setWebDAVStatus('err', state.lastCloudBackupError);
-    updateLastBackupInfo();
-    return false;
-  }
-}
-
-// 滚动清理：只保留最近 N 份备份
-async function cleanupOldBackups(keep) {
-  try {
-    const resp = await webdavRequest('PROPFIND', '', null, null);
-    if (!resp.ok && resp.status !== 207) return;
-    const text = await resp.text();
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(text, 'application/xml');
-    // WebDAV 响应的 namespace 可能不同，用通配符匹配
-    const hrefs = doc.querySelectorAll('response href, response *|href');
-    const backupFiles = [];
-    hrefs.forEach(el => {
-      const href = el.textContent || '';
-      const name = decodeURIComponent(href.split('/').filter(Boolean).pop() || '');
-      if (name.startsWith('backup_') && name.endsWith('.json')) {
-        backupFiles.push(name);
-      }
-    });
-    backupFiles.sort(); // 按文件名排序即按时间排序
-    while (backupFiles.length > keep) {
-      const oldest = backupFiles.shift();
-      try { await webdavRequest('DELETE', oldest); } catch(e) {}
-    }
-  } catch(e) {
-    console.warn('Backup cleanup failed:', e);
-  }
-}
-
-function confirmRestore() {
-  if (!confirm('确定要恢复备份吗？此操作可能覆盖当前数据。')) return;
-  toggleRestoreOptions();
-}
-
-function toggleRestoreOptions() {
-  document.getElementById('restoreOptions').classList.toggle('active');
-}
-
-async function doRestore() {
-  try {
-    const mode = document.querySelector('input[name="restoreMode"]:checked').value;
-    if (mode === 'overwrite' && !confirm('完全覆盖将替换所有本地数据（API Key 和 WebDAV 配置不受影响），确定继续？')) return;
-    setWebDAVStatus('idle', '正在查找备份...');
-
-    // 列出所有备份文件，找最新的
-    let targetFile = null;
-    try {
-      const listResp = await webdavRequest('PROPFIND', '', null, null);
-      if (listResp.ok || listResp.status === 207) {
-        const text = await listResp.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(text, 'application/xml');
-        const hrefs = doc.querySelectorAll('response href, response *|href');
-        const files = [];
-        hrefs.forEach(el => {
-          const href = el.textContent || '';
-          const name = decodeURIComponent(href.split('/').filter(Boolean).pop() || '');
-          if (name.startsWith('backup_') && name.endsWith('.json')) files.push(name);
-          if (name === ['be','nb','en','_backup.json'].join('')) files.push(name); // 兼容旧格式
-        });
-        files.sort();
-        if (files.length > 0) targetFile = files[files.length - 1]; // 最新的
-      }
-    } catch(e) {}
-
-    // 找不到滚动备份就试旧文件名
-    if (!targetFile) targetFile = ['be','nb','en','_backup.json'].join('');
-
-    setWebDAVStatus('idle', '正在恢复 ' + targetFile + '...');
-    const resp = await webdavRequest('GET', targetFile);
-    if (!resp.ok) {
-      setWebDAVStatus('err', '找不到备份文件 (' + resp.status + ')');
-      return;
-    }
-    const backup = await resp.json();
-    const data = backup.data;
-    if (!data) {
-      setWebDAVStatus('err', '备份文件格式无效');
-      return;
-    }
-
-    if (mode === 'overwrite') {
-      // Full overwrite (restore apiKey from backup, keep webdav)
-      const keepWebdav = state.webdav;
-      state.providers = data.providers ? mergeProviderSecrets(data.providers, state.providers) : (state.providers || {});
-      state.providerOrder = data.providerOrder || state.providerOrder || defaultProviderOrder();
-      state.apiKey = data.apiKey || state.apiKey;
-      state.openrouterEndpoint = data.openrouterEndpoint || state.openrouterEndpoint;
-      state.siliconflowApiKey = data.siliconflowApiKey || state.siliconflowApiKey;
-      state.siliconflowEndpoint = data.siliconflowEndpoint || state.siliconflowEndpoint;
-      state.deepseekApiKey = data.deepseekApiKey || state.deepseekApiKey;
-      state.deepseekEndpoint = data.deepseekEndpoint || state.deepseekEndpoint;
-      normalizeProvidersForData(state);
-      state.cacheTTL = data.cacheTTL || '1h';
-      state.maxTokens = data.maxTokens || 4096;
-      state.temperature = data.temperature ?? 0.7;
-      state.reasoningEnabled = data.reasoningEnabled ?? false;
-      state.reasoningEffort = data.reasoningEffort || 'auto';
-      state.favorites = Array.isArray(data.favorites) ? data.favorites : [];
-      state.webdav = keepWebdav;
-
-      // Import assistants (v2) or migrate from v1
-      if (data.assistants) {
-        state.assistants = data.assistants;
-        state.assistantOrder = data.assistantOrder || Object.keys(data.assistants);
-        normalizeAssistantOrderForData(state);
-        state.activeAssistantId = data.activeAssistantId || state.assistantOrder[0] || Object.keys(data.assistants)[0] || 'asst_default';
-      } else {
-        state.assistants = {
-          'asst_default': {
-            id: 'asst_default', name: 'AI 助手',
-            systemPrompt: data.systemPrompt || '',
-            model: data.model || 'anthropic/claude-opus-4.6',
-            customModel: data.customModel || '',
-            temperature: normalizeTemperatureValue(data.temperature, 0.7),
-            color: '#C9795E',
-            provider: data.provider || 'openrouter'
-          }
-        };
-        state.assistantOrder = ['asst_default'];
-        state.activeAssistantId = 'asst_default';
-      }
-
-      // Import conversations to IDB
-      const importedConvs = data.conversations || {};
-      state.conversations = {};
-      for (const [id, conv] of Object.entries(importedConvs)) {
-        await saveConvToIDB(conv);
-        const meta = {
-          id: conv.id, title: conv.title, created: conv.created,
-          msgCount: (conv.messages || []).length,
-          assistantId: conv.assistantId || 'asst_default'
-        };
-        if (conv.mode) meta.mode = conv.mode;
-        state.conversations[id] = meta;
-      }
-      state.activeConvId = Object.keys(state.conversations)[0] || null;
-    } else {
-      // Smart merge: only add missing providers, conversations, and assistants
-      if (data.providers) {
-        if (!state.providers) state.providers = {};
-        if (!Array.isArray(state.providerOrder)) state.providerOrder = defaultProviderOrder();
-        const incomingProviderOrder = Array.isArray(data.providerOrder) ? data.providerOrder : Object.keys(data.providers);
-        for (const id of incomingProviderOrder) {
-          if (data.providers[id] && !state.providers[id]) {
-            state.providers[id] = data.providers[id];
-            state.providerOrder.push(id);
-          }
-        }
-        normalizeProvidersForData(state);
-      }
-      if (data.assistants) {
-        for (const [id, asst] of Object.entries(data.assistants)) {
-          if (!state.assistants[id]) state.assistants[id] = asst;
-          else mergeAssistantArchives(state.assistants[id], asst);
-        }
-        const incomingOrder = Array.isArray(data.assistantOrder) ? data.assistantOrder : Object.keys(data.assistants);
-        if (!Array.isArray(state.assistantOrder)) state.assistantOrder = [];
-        for (const id of incomingOrder) {
-          if (state.assistants[id] && !state.assistantOrder.includes(id)) state.assistantOrder.push(id);
-        }
-        normalizeAssistantOrderForData(state);
-      }
-      const backupConvs = data.conversations || {};
-      for (const [id, conv] of Object.entries(backupConvs)) {
-        if (!state.conversations[id]) {
-          await saveConvToIDB(conv);
-          const meta = {
-            id: conv.id, title: conv.title, created: conv.created,
-            msgCount: (conv.messages || []).length,
-            assistantId: conv.assistantId || 'asst_default'
-          };
-          if (conv.mode) meta.mode = conv.mode;
-          state.conversations[id] = meta;
-        }
-      }
-      const backupFavorites = Array.isArray(data.favorites) ? data.favorites : [];
-      const existingFavoriteIds = new Set(ensureFavorites().map(f => f.id));
-      for (const favorite of backupFavorites) {
-        if (favorite && !existingFavoriteIds.has(favorite.id)) {
-          state.favorites.push(favorite);
-          existingFavoriteIds.add(favorite.id);
-        }
-      }
-    }
-
-    if (state.activeConvId) {
-      state._activeConvData = await loadConvFromIDB(state.activeConvId);
-    } else {
-      state._activeConvData = null;
-    }
-
-    saveSettingsToLS();
-    saveSettingsToIDB();
-    if (!state.activeConvId) newConversation();
-    renderMessages();
-    updateHeaderAssistant();
-    toggleRestoreOptions();
-    setWebDAVStatus('ok', '恢复成功 (' + mode + ') - ' + (backup.timestamp || '').slice(0, 19));
-  } catch(e) {
-    setWebDAVStatus('err', '恢复错误: ' + e.message);
-  }
 }
 
 // ============ STATS PANEL ============
@@ -10138,9 +9459,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 字体异步恢复，不阻塞聊天初始化。
   void restoreReadingFont();
   if (!state.activeConvId) newConversation();
-  // Set auto-export toggle state
-  const aeToggle = document.getElementById('autoExportToggle');
-  if (aeToggle) aeToggle.checked = state.autoExport || false;
+  // 将清理旧云备份配置后的设置写回本地，不改动对话数据库。
+  saveSettingsToLS();
+  saveSettingsToIDB();
   renderMessages();
   // 恢复 UI 模式（聊天 / 角色扮演）
   updateModeSwitchIcon();
@@ -10150,8 +9471,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else {
     showRoleplayView();
   }
-  // 如果上次自动云端备份被切后台/断网中断，重新打开页面后继续尝试。
-  setTimeout(() => retryPendingAutoBackupIfNeeded(), 1500);
 
   // Modal close on overlay click
   document.querySelectorAll('.modal-overlay').forEach(o => {
@@ -10187,9 +9506,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateCacheCountdown();
         startCacheTimer();
       }
-
-      // 3) 如果有未完成的自动云端备份进度，回到前台后再尝试一次
-      retryPendingAutoBackupIfNeeded();
 
       // Safari 可能暂停后台读取。恢复前台后等待网络数据，不按后台时长立即中断。
       if (isStreaming && _streamAbort && !_streamAbort.signal.aborted) {
