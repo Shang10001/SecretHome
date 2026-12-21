@@ -963,6 +963,74 @@ button.msg-status-dot:focus-visible {
   color: var(--text3);
   font-size: 13px;
 }
+.archive-settings {
+  padding: 2px 0 12px;
+  color: var(--text2);
+}
+.asst-edit-form .archive-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+  padding: 10px 0;
+}
+.archive-switch + .archive-switch { border-top: 1px solid var(--border); }
+.archive-switch input {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--surface3);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background .2s;
+}
+.archive-switch input:checked { background: var(--theme-action, var(--accent)); }
+.archive-switch input::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  transition: transform .2s;
+}
+.archive-switch input:checked::after { transform: translateX(18px); }
+.archive-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.archive-settings .hint { font-size: 12px; line-height: 1.5; color: var(--text3); margin-top: 4px; }
+.archive-book-tabs { margin-bottom: 12px; }
+.archive-book-tabs span { font-size: 11px; color: var(--text3); margin-left: 3px; }
+.archive-book-list { display: grid; gap: 10px; padding-bottom: 4px; }
+.archive-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+}
+.archive-card-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; overflow-wrap: anywhere; }
+.archive-card-content { font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.archive-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.archive-date { color: var(--text3); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.archive-card-actions { display: flex; align-items: center; gap: 8px; }
+.archive-mini-btn { padding: 4px 5px; border: 0; background: transparent; font: inherit; font-size: 12px; cursor: pointer; color: var(--text2); }
+.archive-mini-btn.danger { color: var(--red); }
+.archive-card textarea { min-height: 160px; margin: 8px 0; }
+.archive-card .btn { font-size: 13px; }
+.archive-action-content { white-space: normal; }
+.archive-action-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; }
+.archive-action-entry + .archive-action-entry { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.archive-action-entry .archive-date { margin-top: 5px; }
+.archive-action-cost { text-align: right; font-variant-numeric: tabular-nums; color: var(--text3); font-size: 10px; margin-top: 10px; }
+.archive-chat-cost { color: var(--text3); font-size: 11px; margin: 4px 0; text-align: right; }
+
 @media (min-width: 600px) {
   #asstEditModal > .modal { height: 80vh; height: 80dvh; }
 }
@@ -3499,7 +3567,16 @@ deepseek-chat"></textarea>
         </div>
       </div>
       <div class="asst-edit-panel" id="asstEditPanelMemory" role="tabpanel" aria-labelledby="asstEditTabMemory" data-asst-edit-panel="memory" hidden>
-        <div class="asst-memory-empty">记忆功能待添加</div>
+        <div class="archive-settings">
+          <label class="archive-switch"><span>自助记忆</span><input type="checkbox" id="asstMemoryEnabled" aria-label="开启自助记忆"></label>
+          <label class="archive-switch"><span>日记本</span><input type="checkbox" id="asstDiaryEnabled" aria-label="开启日记本"></label>
+          <div class="hint">开启后，助手可主动写入，不能读取册子中的内容。两种聊天模式均可使用；需模型支持工具调用。VPS 伴侣模式暂不支持。写入后的追加请求费已计入总费用，共用请求时按条数分摊。</div>
+        </div>
+        <div class="tabs archive-book-tabs" id="asstArchiveTabs" role="tablist" aria-label="记忆与日记">
+          <button type="button" class="tab active" data-archive-book="memory" role="tab" aria-selected="true" onclick="switchArchiveBook('memory')">记忆条目 <span id="archiveMemoryCount">0</span></button>
+          <button type="button" class="tab" data-archive-book="diary" role="tab" aria-selected="false" onclick="switchArchiveBook('diary')">日记本 <span id="archiveDiaryCount">0</span></button>
+        </div>
+        <div id="asstArchiveList" class="archive-book-list"></div>
       </div>
       <div class="btn-row">
         <button class="btn primary" onclick="saveAsstEdit()">保存</button>
@@ -5452,6 +5529,181 @@ function updateAsstAdvancedHints() {
   }
 }
 
+// ============ 只写记忆与日记（按助手独立存储） ============
+function archiveKey(kind) { return kind === 'diary' ? 'diaryEntries' : 'memoryEntries'; }
+function archiveEntries(asst, kind) {
+  const items = asst?.[archiveKey(kind)];
+  return Array.isArray(items) ? items : [];
+}
+function archiveEntryById(asst, kind, id) {
+  return archiveEntries(asst, kind).find(e => e && e.id === id);
+}
+function archiveEntryDate(ts) {
+  const d = new Date(ts);
+  return Number.isFinite(d.getTime()) ? formatMsgTs(d.getTime()) : '时间未知';
+}
+function archiveEntryId() {
+  return 'entry_' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '_' + Math.random().toString(36).slice(2));
+}
+function mergeAssistantArchives(local, incoming) {
+  if (!local || !incoming) return;
+  const deleted = new Set([...(Array.isArray(local.archiveDeleted) ? local.archiveDeleted : []), ...(Array.isArray(incoming.archiveDeleted) ? incoming.archiveDeleted : [])]);
+  for (const kind of ['memory', 'diary']) {
+    const byId = new Map();
+    for (const item of [...archiveEntries(local, kind), ...archiveEntries(incoming, kind)]) {
+      if (item && typeof item.id === 'string' && !deleted.has(item.id) && !byId.has(item.id)) byId.set(item.id, item);
+    }
+    if (byId.size || Array.isArray(local[archiveKey(kind)]) || Array.isArray(incoming[archiveKey(kind)])) local[archiveKey(kind)] = Array.from(byId.values());
+  }
+  if (deleted.size) local.archiveDeleted = [...deleted];
+}
+let currentArchiveBook = 'memory';
+function initAsstArchiveEditor(asst) {
+  document.getElementById('asstMemoryEnabled').checked = asst?.memoryEnabled === true;
+  document.getElementById('asstDiaryEnabled').checked = asst?.diaryEnabled === true;
+  switchArchiveBook('memory');
+}
+function switchArchiveBook(kind) {
+  currentArchiveBook = kind === 'diary' ? 'diary' : 'memory';
+  document.querySelectorAll('#asstArchiveTabs button').forEach(btn => {
+    const active = btn.dataset.archiveBook === currentArchiveBook;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  renderArchiveBook();
+}
+function renderArchiveBook() {
+  const asst = editingAsstId ? state.assistants[editingAsstId] : null;
+  const kind = currentArchiveBook;
+  const list = document.getElementById('asstArchiveList');
+  if (!list) return;
+  const entries = archiveEntries(asst, kind).filter(e => e && typeof e.content === 'string').slice().sort((a,b) => Number(b.createdAt) - Number(a.createdAt));
+  document.getElementById('archiveMemoryCount').textContent = archiveEntries(asst, 'memory').length;
+  document.getElementById('archiveDiaryCount').textContent = archiveEntries(asst, 'diary').length;
+  list.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement('div');
+    empty.className = 'asst-memory-empty';
+    empty.textContent = kind === 'memory' ? '还没有记忆条目' : '还没有日记';
+    list.appendChild(empty);
+    return;
+  }
+  for (const entry of entries) {
+    const card = document.createElement('article'); card.className = 'archive-card';
+    if (kind === 'diary' && entry.title) {
+      const title = document.createElement('div'); title.className = 'archive-card-title'; title.textContent = entry.title; card.appendChild(title);
+    }
+    const content = document.createElement('div'); content.className = 'archive-card-content'; content.textContent = entry.content; card.appendChild(content);
+    const footer = document.createElement('div'); footer.className = 'archive-card-footer';
+    const date = document.createElement('span'); date.className = 'archive-date'; date.textContent = archiveEntryDate(entry.createdAt); footer.appendChild(date);
+    const actions = document.createElement('div'); actions.className = 'archive-card-actions';
+    const button = (label, handler, danger = false) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'archive-mini-btn' + (danger ? ' danger' : ''); b.textContent = label; b.onclick = handler; actions.appendChild(b);
+    };
+    button('复制', async () => {
+      const text = kind === 'diary' && entry.title ? entry.title + '\n\n' + entry.content : entry.content;
+      try { await navigator.clipboard.writeText(text); showToast('已复制'); }
+      catch { showToast('复制失败，请长按正文复制'); }
+    });
+    button('编辑', () => editArchiveEntry(card, asst, kind, entry.id));
+    button('删除', () => {
+      if (!confirm('确定删除这条' + (kind === 'memory' ? '记忆' : '日记') + '？')) return;
+      if (state.assistants[editingAsstId] !== asst) return;
+      asst[archiveKey(kind)] = archiveEntries(asst, kind).filter(e => e.id !== entry.id);
+      asst.archiveDeleted = [...new Set([...(Array.isArray(asst.archiveDeleted) ? asst.archiveDeleted : []), entry.id])];
+      saveState();
+      renderArchiveBook();
+      refreshVisibleArchiveBlocks();
+      showToast('已删除');
+    }, true);
+    footer.appendChild(actions); card.appendChild(footer); list.appendChild(card);
+  }
+}
+function editArchiveEntry(card, asst, kind, id) {
+  const entry = archiveEntryById(asst, kind, id);
+  if (!entry || !card.isConnected) return;
+  card.replaceChildren();
+  let titleInput = null;
+  if (kind === 'diary') {
+    titleInput = document.createElement('input');
+    titleInput.type = 'text'; titleInput.value = entry.title || ''; titleInput.placeholder = '标题（可选）'; titleInput.maxLength = 200;
+    card.appendChild(titleInput);
+  }
+  const input = document.createElement('textarea'); input.value = entry.content; input.setAttribute('aria-label', '编辑正文');
+  card.appendChild(input);
+  const actions = document.createElement('div'); actions.className = 'archive-card-actions';
+  const save = document.createElement('button'); save.type = 'button'; save.className = 'btn primary'; save.textContent = '保存条目';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn'; cancel.textContent = '取消';
+  cancel.onclick = renderArchiveBook;
+  save.onclick = () => {
+    const live = archiveEntryById(asst, kind, id);
+    if (!live || state.assistants[editingAsstId] !== asst) { renderArchiveBook(); return; }
+    if (!input.value.trim()) { showToast('正文不能为空'); return; }
+    live.content = input.value.trim();
+    if (titleInput) live.title = titleInput.value.trim();
+    live.updatedAt = Date.now();
+    saveState(); renderArchiveBook(); refreshVisibleArchiveBlocks(); showToast('条目已保存');
+  };
+  actions.append(save,cancel); card.appendChild(actions); input.focus();
+}
+function archiveWriteRefs(message, kind) {
+  return (Array.isArray(message?.archiveWrites) ? message.archiveWrites : []).filter(ref => ref && ref.kind === kind);
+}
+function archiveCostText(message, kind) {
+  const u = message.archiveCosts?.[kind];
+  if (!u || u.pending) {
+    if (message._loading) return '追加请求费：统计中…';
+    if (!u || u.cost == null) return '追加请求费：未返回';
+    return '追加请求费：≈$' + u.cost.toFixed(5) + '（部分）';
+  }
+  const known = typeof u.cost === 'number' && Number.isFinite(u.cost);
+  if (!known) return '追加请求费：未返回';
+  return '追加请求费：' + (u.estimated || u.partial ? '≈' : '') + '$' + u.cost.toFixed(5) + (u.partial ? '（部分）' : '');
+}
+function renderArchiveWriteBlocks(message, index) {
+  return ['memory','diary'].map(kind => {
+    const refs = archiveWriteRefs(message, kind);
+    if (!refs.length) return '';
+    const id = 'archive-' + kind + '-' + index;
+    const label = kind === 'memory' ? '已添加记忆' : '已写入日记';
+    const entries = refs.map(ref => {
+      const entry = archiveEntryById(state.assistants[ref.assistantId], kind, ref.entryId);
+      if (!entry) return '<div class="archive-action-entry"><div class="archive-date">条目已删除或未恢复</div></div>';
+      return '<div class="archive-action-entry">' +
+        (kind === 'diary' && entry.title ? '<div class="archive-card-title">' + esc(entry.title) + '</div>' : '') +
+        '<div class="archive-action-text">' + esc(entry.content) + '</div><div class="archive-date">' + esc(archiveEntryDate(entry.createdAt)) + '</div></div>';
+    }).join('');
+    return '<div class="thinking-block archive-action-block" data-archive-kind="' + kind + '"><button type="button" class="thinking-toggle archive-action-toggle" aria-expanded="false" aria-controls="' + id + '" onclick="toggleArchiveWrite(this)">' + label + (refs.length > 1 ? ' · ' + refs.length + ' 条' : '') + '<span class="arrow">&#9662;</span></button><div class="thinking-content archive-action-content" id="' + id + '">' + entries + '<div class="archive-action-cost" title="写入后额外发起的请求费用，已计入消息总费用；首轮写入参数与普通回复共用计费，无法单独拆分。">' + esc(archiveCostText(message, kind)) + '</div></div></div>';
+  }).join('');
+}
+function toggleArchiveWrite(button) {
+  const content = button.nextElementSibling;
+  if (!content) return;
+  const open = !content.classList.contains('open');
+  content.classList.toggle('open', open); button.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open));
+}
+function refreshArchiveWriteBlocks(index, message) {
+  const el = document.querySelector('#messages .msg[data-index="' + index + '"]');
+  if (!el) return;
+  const parent = el.querySelector('.msg-assistant-body, .chat-bubble-col');
+  if (!parent) return;
+  const opened = new Set([...parent.querySelectorAll('.archive-action-block')].filter(b => b.querySelector('.archive-action-content.open')).map(b=>b.dataset.archiveKind));
+  parent.querySelectorAll('.archive-action-block').forEach(b => b.remove());
+  const temp = document.createElement('div'); temp.innerHTML = renderArchiveWriteBlocks(message, index);
+  const anchor = parent.querySelector('.thinking-block:not(.archive-action-block)');
+  const fragment = document.createDocumentFragment();
+  while(temp.firstChild) fragment.appendChild(temp.firstChild);
+  if (anchor) anchor.after(fragment); else parent.prepend(fragment);
+  parent.querySelectorAll('.archive-action-block').forEach(b => {
+    if (opened.has(b.dataset.archiveKind)) toggleArchiveWrite(b.querySelector('.archive-action-toggle'));
+  });
+}
+function refreshVisibleArchiveBlocks() {
+  const conv = state._activeConvData;
+  if (!conv?.messages) return;
+  conv.messages.forEach((m,i) => { if (m.archiveWrites?.length && !m.deleted) refreshArchiveWriteBlocks(i, m); });
+}
+
 function switchAsstEditTab(tab) {
   const modal = document.getElementById('asstEditModal');
   modal.querySelectorAll('[data-asst-edit-tab]').forEach(button => {
@@ -5492,6 +5744,7 @@ function showAsstEdit(asstId) {
   document.getElementById('asstEditChatSP').value = asst.chatSystemPrompt || '';
   document.getElementById('asstDeleteBtn').style.display = (isNew || asstId === 'asst_default') ? 'none' : '';
   switchSPTab('rp');
+  initAsstArchiveEditor(asst);
 
   // 头像编辑缓冲
   editingAsstAvatar = asst.avatar || null;
@@ -5635,6 +5888,8 @@ async function saveAsstEdit() {
   const forceZDR = document.getElementById('asstEditForceZDR').checked;
   const denyDataCollection = document.getElementById('asstEditDenyDataCollection').checked;
   const color = getSelectedAsstColor();
+  const memoryEnabled = document.getElementById('asstMemoryEnabled').checked;
+  const diaryEnabled = document.getElementById('asstDiaryEnabled').checked;
 
   if (editingAsstId && state.assistants[editingAsstId]) {
     // Update existing
@@ -5654,13 +5909,15 @@ async function saveAsstEdit() {
     asst.denyDataCollection = denyDataCollection;
     asst.systemPrompt = systemPrompt;
     asst.chatSystemPrompt = chatSystemPrompt;
+    asst.memoryEnabled = memoryEnabled;
+    asst.diaryEnabled = diaryEnabled;
     asst.color = color;
     if (editingAsstAvatar) asst.avatar = editingAsstAvatar;
     else delete asst.avatar;
   } else {
     // Create new
     const id = 'asst_' + Date.now();
-    state.assistants[id] = { id, name, model, customModel, provider, temperature, cacheStrategy, maxTokens, contextLen, reasoningMode, reasoningEnabled: reasoningMode === 'enabled', reasoningEffort, forceZDR, denyDataCollection, systemPrompt, chatSystemPrompt, color };
+    state.assistants[id] = { id, name, model, customModel, provider, temperature, cacheStrategy, maxTokens, contextLen, reasoningMode, reasoningEnabled: reasoningMode === 'enabled', reasoningEffort, forceZDR, denyDataCollection, systemPrompt, chatSystemPrompt, memoryEnabled, diaryEnabled, color };
     normalizeAssistantOrderForData(state);
     if (!state.assistantOrder.includes(id)) state.assistantOrder.push(id);
     if (editingAsstAvatar) state.assistants[id].avatar = editingAsstAvatar;
@@ -5678,7 +5935,7 @@ async function saveAsstEdit() {
 async function deleteAssistant() {
   if (!editingAsstId || editingAsstId === 'asst_default') return;
   const asst = state.assistants[editingAsstId];
-  if (!confirm(`确定删除助手「${asst.name}」及其所有对话？`)) return;
+  if (!confirm(`确定删除助手「${asst.name}」及其所有对话、记忆和日记？`)) return;
 
   // Delete all conversations belonging to this assistant
   for (const id in state.conversations) {
@@ -6430,6 +6687,8 @@ function renderChatMessages() {
         </div>`;
     } else {
       const thinkingHtml = m.thinking ? renderThinkingBlock(i, m.thinking) : '';
+      const archiveHtml = renderArchiveWriteBlocks(m, i);
+      const archiveTotal = m.archiveWrites?.length && m.usage?.cost != null ? '<div class="archive-chat-cost">总费用 $' + Number(m.usage.cost).toFixed(5) + '</div>' : '';
       const bubbles = splitChatBubbles(m.content);
       const bubbleHtml = bubbles.map((b, bi) =>
         bi === 0
@@ -6439,7 +6698,7 @@ function renderChatMessages() {
       return `${timeHtml}
         <div class="msg chat-group asst" data-index="${i}">
           ${bulkCheck}
-          <div class="chat-bubble-col" id="msgContent-${i}">${thinkingHtml}${bubbleHtml}</div>
+          <div class="chat-bubble-col" id="msgContent-${i}">${thinkingHtml}${archiveHtml}${bubbleHtml}${archiveTotal}</div>
           ${bubbles.length ? '' : menuBtn}
         </div>`;
     }
@@ -6524,6 +6783,7 @@ function renderRoleplayMessages() {
 
     // Thinking block (collapsed by default). Use the same Markdown renderer as assistant replies.
     const thinkingHtml = m.thinking ? renderThinkingBlock(i, m.thinking) : '';
+    const archiveHtml = renderArchiveWriteBlocks(m, i);
 
     // The "..." button
     const menuBtn = `<button class="msg-inline-menu" onclick="toggleMsgMenu(${i}, event)">&#8943;</button>`;
@@ -6575,6 +6835,7 @@ function renderRoleplayMessages() {
             ${statusDot}
             <div class="msg-assistant-body">
               ${thinkingHtml}
+              ${archiveHtml}
               <div class="msg-content" id="msgContent-${i}">${contentHtml}</div>
             </div>
           </div>
@@ -7066,7 +7327,7 @@ function updateCtxBar() {
   const model = getModel();
   const pricing = MODEL_PRICING[model];
   const ctxLimit = pricing ? pricing.ctx : 200000; // default 200k
-  const used = (lastUsage.prompt_tokens || 0) + (lastUsage.completion_tokens || 0);
+  const used = (lastUsage.context_prompt_tokens ?? lastUsage.prompt_tokens ?? 0) + (lastUsage.context_completion_tokens ?? lastUsage.completion_tokens ?? 0);
   const pct = Math.min(100, (used / ctxLimit) * 100);
   fill.style.width = pct + '%';
   bar.style.display = '';
@@ -7427,6 +7688,265 @@ async function regenerateResponse(index) {
   await sendMessage();
 }
 
+// 工具定义固定且仅有写入权限；历史请求不包含已存储的条目、工具参数或返回值。
+function getArchiveTools(asst) {
+  const tools = [];
+  if (asst?.memoryEnabled === true) tools.push({type:'function',function:{
+    name:'add_memory',description:'Optionally write one enduring memory you wish to preserve from this interaction. This is a write-only notebook kept by the user. You may choose not to write; do not duplicate its contents in the chat merely to announce the tool. You cannot retrieve previously saved entries.',
+    parameters:{type:'object',properties:{content:{type:'string',description:'The memory entry, in your own words.'}},required:['content'],additionalProperties:false}
+  }});
+  if (asst?.diaryEnabled === true) tools.push({type:'function',function:{
+    name:'write_diary',description:'Optionally write one personal diary entry about this interaction, in your own words. This is a write-only diary kept by the user. A title is optional. You may choose not to write. Do not repeat the diary in the chat merely to announce the tool. You cannot retrieve previously saved entries.',
+    parameters:{type:'object',properties:{title:{type:'string',description:'Optional diary title.'},content:{type:'string',description:'The diary entry.'}},required:['content'],additionalProperties:false}
+  }});
+  return tools;
+}
+function archiveRoundUsage(usage, model) {
+  const number = n => Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : 0;
+  const prompt = number(usage?.prompt_tokens);
+  const completion = number(usage?.completion_tokens);
+  const cached = number(usage?.prompt_tokens_details?.cached_tokens ?? usage?.prompt_cache_hit_tokens);
+  const write = number(usage?.prompt_tokens_details?.cache_write_tokens);
+  const raw = usage?.total_cost ?? usage?.cost;
+  let cost = raw !== null && raw !== undefined && Number.isFinite(Number(raw)) && Number(raw)>=0 ? Number(raw) : null;
+  const estimated = cost === null && (prompt > 0 || completion > 0);
+  if (estimated) cost = estimateCost(model, prompt, completion, cached, write);
+  return {prompt_tokens:prompt, completion_tokens:completion, cached_tokens:cached, cache_write_tokens:write, cost, estimated};
+}
+function addArchiveRoundUsage(message, round) {
+  const u = message.usage || {prompt_tokens:0, completion_tokens:0, cached_tokens:0, cache_write_tokens:0, cost:null};
+  for (const key of ['prompt_tokens','completion_tokens','cached_tokens','cache_write_tokens']) u[key] += round[key];
+  if (round.cost !== null) u.cost = (u.cost ?? 0) + round.cost;
+  // 上下文进度显示最后一次请求而不是多次计费 token 之和。
+  if (round.prompt_tokens || round.completion_tokens) {
+    u.context_prompt_tokens = round.prompt_tokens;
+    u.context_completion_tokens = round.completion_tokens;
+  }
+  message.usage = u;
+}
+function markArchiveCostPending(message, writes) {
+  if (!writes.length) return;
+  message.archiveCosts ||= {};
+  for (const kind of new Set(writes.map(w=>w.kind))) {
+    const cost = message.archiveCosts[kind] ||= {cost:null, estimated:false, partial:false};
+    cost.pending = true;
+  }
+}
+// 仅分摊由上轮工具调用触发的额外 API 请求；同一请求有多个写入类型时按条数分摊，不重复计入总费用。
+function settleArchiveCost(message, writes, round) {
+  if (!writes.length) return;
+  message.archiveCosts ||= {};
+  const kinds = [...new Set(writes.map(w=>w.kind))];
+  for (const kind of kinds) {
+    const count = writes.filter(w=>w.kind === kind).length;
+    const u = message.archiveCosts[kind] ||= {cost:null,estimated:false,partial:false};
+    u.pending = false;
+    if (round.cost === null) u.partial = true;
+    else u.cost = (u.cost ?? 0) + round.cost * count / writes.length;
+    u.estimated ||= round.estimated || kinds.length > 1;
+  }
+}
+function mergeArchiveReasoningDetails(target, deltas) {
+  for (const [position, incoming] of deltas.entries()) {
+    if (!incoming || typeof incoming !== 'object') continue;
+    // 同一 index 是分片，保留完整签名及加密内容，只在本次工具循环中回传。
+    const previous = target.find(d => incoming.index != null ? d.index === incoming.index && d.type === incoming.type : incoming.id ? d.id === incoming.id && d.type === incoming.type : d.type === incoming.type && d.index == null && d.id == null);
+    if (!previous) { target.push({...incoming}); continue; }
+    for (const [key,value] of Object.entries(incoming)) {
+      if (['text','summary','data','signature'].includes(key) && typeof value === 'string') {
+        if (key === 'text' || key === 'summary' || value !== previous[key]) previous[key] = (previous[key] || '') + value;
+      } else if (value !== null && value !== undefined) previous[key] = value;
+    }
+  }
+}
+async function readArchiveToolRound(response, onDelta, onUsage) {
+  if (!response.ok) throw new Error('API ' + response.status + ': ' + await response.text());
+  if (!response.body) throw new Error('API 未返回流式内容');
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  const calls = new Map(), reasoningDetails = [];
+  let buffer='', content='', reasoning='', reasoningContent='', finishReason=null, doneEvent=false;
+  const consume = line => {
+    if (!line.startsWith('data:')) return;
+    const raw = line.slice(5).trim();
+    if (raw === '[DONE]') { doneEvent = true; return; }
+    if (!raw) return;
+    let chunk;
+    try { chunk = JSON.parse(raw); } catch { return; }
+    if (chunk.usage) onUsage(chunk.usage);
+    if (chunk.error) throw new Error(chunk.error.message || 'API 返回错误');
+    const choice = chunk.choices?.[0];
+    if (!choice) return;
+    if (choice.finish_reason) finishReason = choice.finish_reason;
+    if (finishReason === 'error') throw new Error('供应商结束了请求：error');
+    const delta = choice.delta || choice.message || {};
+    if (delta.reasoning_details?.length) {
+      mergeArchiveReasoningDetails(reasoningDetails, delta.reasoning_details);
+    }
+    if (typeof delta.reasoning === 'string') reasoning += delta.reasoning;
+    if (typeof delta.reasoning_content === 'string') reasoningContent += delta.reasoning_content;
+    if (typeof delta.content === 'string') content += delta.content;
+    for (const [pos, part] of (delta.tool_calls || []).entries()) {
+      const idx = Number.isInteger(part.index) ? part.index : pos;
+      if (!calls.has(idx)) calls.set(idx, {id:'',type:'function',function:{name:'',arguments:''}});
+      const call = calls.get(idx);
+      if (part.id) call.id = part.id;
+      if (part.function?.name) call.function.name += part.function.name;
+      if (typeof part.function?.arguments === 'string') call.function.arguments += part.function.arguments;
+    }
+    onDelta(delta);
+  };
+  try {
+    while(true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      _streamLastData = Date.now(); _streamHasReceivedData = true;
+      buffer += decoder.decode(value,{stream:true});
+      const lines = buffer.split('\n'); buffer=lines.pop() || '';
+      for (const line of lines) consume(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) for (const line of buffer.split('\n')) consume(line);
+  } finally { reader.releaseLock(); }
+  return {content, reasoning, reasoningContent, reasoningDetails, calls:[...calls.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]), finishReason, doneEvent};
+}
+// 写入成功通知仅在本地数据库事务提交成功之后返回；对话和册子使用同一个事务。
+async function commitArchiveWrites(conv, message, assistantId, prepared) {
+  if (!prepared.length) return;
+  const asst = state.assistants[assistantId];
+  if (!asst || !state.conversations[conv.id]) throw new Error('助手或原对话已不存在');
+  if (!idb) await openIDB();
+  const prior = {memory:asst.memoryEntries, diary:asst.diaryEntries, refs:message.archiveWrites};
+  const refs = prepared.map(p=>({kind:p.kind, assistantId, entryId:p.entry.id}));
+  for (const kind of ['memory','diary']) {
+    const added=prepared.filter(p=>p.kind===kind).map(p=>p.entry);
+    if (added.length) asst[archiveKey(kind)] = [...archiveEntries(asst, kind), ...added];
+  }
+  message.archiveWrites = [...(message.archiveWrites || []), ...refs];
+  try {
+    const settings = {...state}; delete settings._activeConvData;
+    const stored = JSON.parse(JSON.stringify(conv)); stored.messages.forEach(m=>{ if(m) delete m._loading; });
+    await new Promise((resolve,reject) => {
+      const tx = idb.transaction(['settings','conversations'], 'readwrite');
+      tx.oncomplete = resolve; tx.onabort = () => reject(tx.error || new Error('本地保存失败')); tx.onerror=()=>reject(tx.error || new Error('本地保存失败'));
+      tx.objectStore('settings').put(JSON.stringify(settings),'main');
+      tx.objectStore('conversations').put(JSON.stringify(stored),stored.id);
+    });
+  } catch(err) {
+    if (prior.memory === undefined) delete asst.memoryEntries; else asst.memoryEntries = prior.memory;
+    if (prior.diary === undefined) delete asst.diaryEntries; else asst.diaryEntries = prior.diary;
+    if (prior.refs === undefined) delete message.archiveWrites; else message.archiveWrites = prior.refs;
+    throw err;
+  }
+  saveSettingsToLS();
+}
+function saveArchiveOrigin(conv) {
+  const meta=state.conversations[conv.id];
+  if (!meta) return;
+  if (state._activeConvData === conv) { saveState(); return; }
+  meta.title=conv.title; meta.msgCount=conv.messages.length;
+  meta.firstMessageAt=getConversationFirstMessageTime(conv);
+  meta.totalCost=conv.messages.reduce((sum,m)=>sum+(m.usage?.cost||0),0)+(conv.deletedCost||0);
+  saveSettingsToLS(); saveSettingsToIDB(); saveConvToIDB(conv);
+}
+async function runArchiveToolTurn({body,apiUrl,apiHeaders,providerKind,conv,assistantMsg,assistantId,tools,typingEl}) {
+  const allowed = new Set(tools.map(t=>t.function.name));
+  const currentMessages = body.messages.slice();
+  const seen = new Set();
+  const maxToolRounds = 4;
+  let totalWrites=0, previousWrites=[], finalRound=null;
+  const isVisible = () => state._activeConvData === conv;
+  const index = () => conv.messages.indexOf(assistantMsg);
+  const updateBlocks = () => { if (isVisible()) refreshArchiveWriteBlocks(index(),assistantMsg); };
+  for (let roundNumber=0; roundNumber<=maxToolRounds; roundNumber++) {
+    let roundUsage=null, result=null, readError=null;
+    let displayReasoning = '';
+    const roundBody={...body,messages:currentMessages,tools,tool_choice:roundNumber===maxToolRounds || totalWrites>=12 ? 'none' : 'auto'};
+    // 非 OpenRouter 的兼容接口可能需要明确请求流式用量。
+    if (providerKind !== 'openrouter') roundBody.stream_options={include_usage:true};
+    _streamLastData=Date.now(); _streamHasReceivedData=false;
+    try {
+      const response=await fetch(apiUrl,{method:'POST',headers:apiHeaders,body:JSON.stringify(roundBody),signal:_streamAbort.signal});
+      if (typingEl) { typingEl.remove(); typingEl=null; }
+      result=await readArchiveToolRound(response, delta=>{
+        let piece='';
+        if (delta.reasoning_details?.length) {
+          for (const detail of delta.reasoning_details) {
+            if (detail.type==='reasoning.text' && detail.text) piece+=detail.text;
+            else if (detail.type==='reasoning.summary' && detail.summary && !displayReasoning) piece+=detail.summary;
+          }
+        } else piece=delta.reasoning || delta.reasoning_content || '';
+        if (piece) {
+          const separator=displayReasoning || !assistantMsg.thinking ? '' : '\n\n';
+          displayReasoning+=piece;
+          assistantMsg.thinking=(assistantMsg.thinking || '')+separator+piece;
+          if (isVisible()) renderStreamingThinking(index(),assistantMsg.thinking);
+        }
+        if (typeof delta.content==='string' && delta.content) {
+          assistantMsg.content+=delta.content;
+          if (isVisible()) renderStreamingMessage(index(),assistantMsg.content);
+        }
+      }, u=>{ roundUsage=u; });
+    } catch(err) { readError=err; }
+    finalRound=archiveRoundUsage(roundUsage,body.model);
+    if (roundUsage) addArchiveRoundUsage(assistantMsg, finalRound);
+    settleArchiveCost(assistantMsg,previousWrites,finalRound);
+    previousWrites=[];
+    updateBlocks();
+    saveArchiveOrigin(conv);
+    if (readError) throw readError;
+    if (_streamAbort.signal.aborted) throw new DOMException('已停止','AbortError');
+    const calls=result.calls;
+    if (!calls.length) break;
+    if (result.finishReason === 'length' || result.finishReason === 'content_filter' || (!result.finishReason && !result.doneEvent)) throw new Error('工具参数未完整生成，未写入');
+    if (roundBody.tool_choice==='none') throw new Error('已达到本次写入上限，未执行额外工具');
+    const prepared=[], statuses=[], acceptedCalls=[];
+    for (const call of calls) {
+      if (!call.id || seen.has(call.id) || !call.function.name) throw new Error('工具调用标识无效，未继续写入');
+      seen.add(call.id); acceptedCalls.push(call);
+      let args;
+      try { args=JSON.parse(call.function.arguments); } catch { args=null; }
+      const name=call.function.name, kind=name==='write_diary'?'diary':'memory';
+      const asst=state.assistants[assistantId];
+      if (!allowed.has(name) || !asst || asst[kind==='memory'?'memoryEnabled':'diaryEnabled']!==true) { statuses.push({id:call.id,ok:false,error:'此工具未开启'}); continue; }
+      if (!args || typeof args.content!=='string' || !args.content.trim() || args.content.length>50000 || (kind==='diary' && args.title!=null && (typeof args.title!=='string' || args.title.length>200))) {
+        statuses.push({id:call.id,ok:false,error:'正文或标题格式不正确（正文须为非空文本，标题最多200字符，正文最多50000字符）'}); continue;
+      }
+      if (totalWrites+prepared.length>=12) { statuses.push({id:call.id,ok:false,error:'本次回复写入数量已达上限'}); continue; }
+      const entry={id:archiveEntryId(),content:args.content.trim(),createdAt:Date.now()};
+      if (kind==='diary' && typeof args.title==='string' && args.title.trim()) entry.title=args.title.trim();
+      prepared.push({kind,entry,callId:call.id}); statuses.push({id:call.id,ok:true});
+    }
+    if (prepared.length) {
+      try {
+        await commitArchiveWrites(conv,assistantMsg,assistantId,prepared);
+        totalWrites+=prepared.length;
+        previousWrites=prepared.map(p=>({kind:p.kind}));
+        markArchiveCostPending(assistantMsg,previousWrites);
+        updateBlocks();
+        if (document.getElementById('asstEditModal')?.classList.contains('active') && editingAsstId===assistantId && !document.querySelector('#asstArchiveList textarea')) renderArchiveBook();
+      } catch(err) {
+        for (const s of statuses) if (s.ok) { s.ok=false; s.error='本地存储未成功'; }
+        showToast('记忆或日记写入失败，未保存');
+      }
+    }
+    // 本次调用的原始参数只在当前请求链保留，以满足 API 工具协议。结果只返回成功/失败，不回传册子内容。
+    const reply={role:'assistant',content:result.content || null,tool_calls:acceptedCalls};
+    if (providerKind==='openrouter' && result.reasoningDetails.length) reply.reasoning_details=result.reasoningDetails;
+    else if (result.reasoningContent) reply.reasoning_content=result.reasoningContent;
+    else if (result.reasoning) reply.reasoning= result.reasoning;
+    currentMessages.push(reply);
+    for (const status of statuses) currentMessages.push({role:'tool',tool_call_id:status.id,content:JSON.stringify(status.ok?{ok:true,saved:true}:{ok:false,error:status.error})});
+    // 在下一轮请求前立即落盘，即使停止生成也保留已成功写下的条目。
+    saveArchiveOrigin(conv);
+  }
+  if (!assistantMsg.thinking) delete assistantMsg.thinking;
+  delete assistantMsg._loading;
+  if (isVisible() && finalRound) updateCacheIndicator(finalRound.cached_tokens,finalRound.cache_write_tokens);
+  saveArchiveOrigin(conv);
+  if (isVisible()) renderMessages();
+  checkAutoExport(2);
+}
+
 async function sendMessage() {
   if (isStreaming) {
     stopStreaming();
@@ -7441,6 +7961,8 @@ async function sendMessage() {
   if (!text && !pendingImages.length) return;
 
   const asst = getActiveAssistant();
+  const archiveAssistantId = state.activeAssistantId;
+  const archiveTools = getArchiveTools(asst);
   const asstProvider = asst.provider || getDefaultProviderId();
   const providerCfg = getProviderConfig(asstProvider);
   const asstCacheStrategy = getAssistantCacheStrategy(asst);
@@ -7562,7 +8084,7 @@ async function sendMessage() {
     }
 
     // Apply this assistant's context length limit (0 = unlimited)
-    let historyMsgs = conv.messages.filter(m => m !== assistantMsg && !m.deleted);
+    let historyMsgs = conv.messages.filter(m => m !== assistantMsg && !m.deleted && !(m.role === 'assistant' && m.archiveWrites?.length && !m.content && !getMessageImages(m).length));
     if (asstContextLen > 0 && historyMsgs.length > asstContextLen) {
       historyMsgs = historyMsgs.slice(-asstContextLen);
     }
@@ -7673,6 +8195,9 @@ async function sendMessage() {
       };
     }
 
+    if (archiveTools.length) {
+      await runArchiveToolTurn({body,apiUrl,apiHeaders,providerKind,conv,assistantMsg,assistantId:archiveAssistantId,tools:archiveTools,typingEl});
+    } else {
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: apiHeaders,
@@ -7785,6 +8310,7 @@ async function sendMessage() {
     saveState();
     renderMessages();
     checkAutoExport(2);
+    }
 
   } catch(err) {
     if (typingEl) typingEl.remove();
@@ -7814,8 +8340,14 @@ async function sendMessage() {
       };
     }
     delete assistantMsg._loading;
-    saveState();
-    renderMessages();
+    if (archiveTools.length) {
+      saveArchiveOrigin(conv);
+      if (state._activeConvData === conv) renderMessages();
+      checkAutoExport(2);
+    } else {
+      saveState();
+      renderMessages();
+    }
   }
 
   isStreaming = false;
@@ -7835,11 +8367,11 @@ function renderStreamingMessage(index, content) {
       contentEl.classList.add('streaming-cursor');
     }
     // Collapse thinking when content starts streaming
-    const thinkingContent = el.querySelector('.thinking-content');
+    const thinkingContent = el.querySelector('.thinking-block:not(.archive-action-block) .thinking-content');
     if (thinkingContent && thinkingContent.classList.contains('thinking-streaming')) {
       thinkingContent.classList.remove('thinking-streaming');
       thinkingContent.classList.remove('open');
-      const toggle = el.querySelector('.thinking-toggle');
+      const toggle = el.querySelector('.thinking-block:not(.archive-action-block) .thinking-toggle');
       if (toggle) toggle.classList.remove('open');
     }
   }
@@ -7852,7 +8384,7 @@ function renderStreamingThinking(index, thinking) {
   if (!el) return;
 
   // Create or update thinking block
-  let thinkingBlock = el.querySelector('.thinking-block');
+  let thinkingBlock = el.querySelector('.thinking-block:not(.archive-action-block)');
   if (!thinkingBlock) {
     // Roleplay messages have .msg-content; chat-mode bubbles use .chat-bubble-col.
     const contentEl = el.querySelector('.msg-content');
@@ -7860,7 +8392,7 @@ function renderStreamingThinking(index, thinking) {
     const wrapper = document.createElement('div');
     wrapper.innerHTML = renderThinkingBlock(index, '', { label: '思考中...', open: true, streaming: true }).trim();
     thinkingBlock = wrapper.firstElementChild;
-    if (contentEl) contentEl.before(thinkingBlock);
+    if (contentEl) (el.querySelector('.archive-action-block') || contentEl).before(thinkingBlock);
     else if (chatCol) chatCol.prepend(thinkingBlock);
     else return;
   }
@@ -8791,6 +9323,7 @@ async function doRestore() {
       if (data.assistants) {
         for (const [id, asst] of Object.entries(data.assistants)) {
           if (!state.assistants[id]) state.assistants[id] = asst;
+          else mergeAssistantArchives(state.assistants[id], asst);
         }
         const incomingOrder = Array.isArray(data.assistantOrder) ? data.assistantOrder : Object.keys(data.assistants);
         if (!Array.isArray(state.assistantOrder)) state.assistantOrder = [];
