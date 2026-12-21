@@ -1495,7 +1495,60 @@ button.msg-status-dot:focus-visible {
 
 
 /* Favorites / Kindle-style excerpts */
-.favorites-modal { max-width: 760px; }
+#favoritesModal > .favorites-modal {
+  max-width: 760px; height: 85vh; height: 85dvh; max-height: 85vh; max-height: 85dvh;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.favorites-modal h2 { flex-shrink:0; margin-bottom:14px; }
+.favorite-toolbar { flex-shrink:0; }
+.favorite-toolbar .tabs { margin-bottom:12px; }
+.favorite-search { display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0 11px; color:var(--text3); }
+.favorite-search:focus-within { border-color:var(--accent); }
+.favorite-search svg { flex-shrink:0; }
+.favorite-search input { min-width:0; width:100%; background:transparent; border:0; color:var(--text); font:inherit; font-size:16px; padding:10px 0; outline:0; }
+.favorite-nav { display:flex; align-items:center; min-height:44px; gap:8px; padding:5px 0; color:var(--text3); font-size:12px; }
+.favorite-nav .favorite-section-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.favorite-nav button { flex-shrink:0; }
+.favorite-nav .favorite-action { min-height:34px; font-size:13px; }
+#favoritesList { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+.favorite-group {
+  display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:13px;
+  border:1px solid var(--border); background:var(--surface); color:var(--text);
+  border-radius:12px; cursor:pointer; font:inherit;
+}
+.favorite-group:active, .favorite-group:hover { background:var(--surface2); }
+.favorite-group-icon { flex-shrink:0; width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:var(--surface2); color:var(--text2); font-size:16px; font-weight:600; }
+.favorite-group-icon.assistant { border-radius:50%; color:white; }
+.favorite-group-label { display:flex; flex:1; min-width:0; flex-direction:column; }
+.favorite-group-label strong { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.favorite-group-label small { color:var(--text3); font-size:11px; }
+.favorite-group-count { color:var(--text3); font-size:12px; flex-shrink:0; }
+.favorite-group-arrow { color:var(--text3); flex-shrink:0; }
+.favorite-card-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; padding-left:13px; min-width:0; }
+.favorite-card-header .favorite-group-icon { width:24px; height:24px; font-size:12px; }
+.favorite-card-header strong { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.favorite-card-header .favorite-folder-label { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--text2); background:var(--surface2); padding:3px 7px; border-radius:6px; max-width:45%; }
+.favorite-excerpt summary { cursor:pointer; list-style:none; }
+.favorite-excerpt summary::-webkit-details-marker { display:none; }
+.favorite-preview { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; white-space:pre-wrap; }
+.favorite-excerpt-toggle { display:inline-block; margin:6px 0 2px; font-size:12px; color:var(--accent); }
+.favorite-excerpt .favorite-collapse, .favorite-excerpt[open] .favorite-preview, .favorite-excerpt[open] .favorite-expand { display:none; }
+.favorite-excerpt[open] .favorite-collapse { display:inline; }
+.favorite-note { margin:12px 0 0 13px; padding:9px 11px; border-radius:8px; background:var(--surface2); color:var(--text2); font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.favorite-note strong { font-size:11px; color:var(--text3); display:block; margin-bottom:3px; }
+.favorite-actions { flex-wrap:wrap; }
+#favoriteEditModal, #favoriteFolderEditModal { z-index:110; }
+#favoriteFolderEditModal { z-index:120; }
+#favoriteEditModal .field textarea { min-height:92px; font-size:16px; }
+#favoriteFolderEditModal input { font-size:16px; }
+.favorite-folder-picker { display:flex; gap:8px; align-items:center; }
+.favorite-folder-picker select { flex:1; min-width:0; font-size:16px; }
+.favorite-folder-picker button { flex:0 0 auto; white-space:nowrap; }
+@media (max-width:600px) {
+  .favorite-card-header { padding-left:10px; }
+  .favorite-note { margin-left:10px; }
+}
+
 .favorites-list { display:flex; flex-direction:column; gap:16px; padding:4px 2px 8px; }
 .favorite-empty { text-align:center; padding:54px 20px; color:var(--text3); font-size:13px; line-height:1.8; }
 .favorite-card {
@@ -1503,7 +1556,7 @@ button.msg-status-dot:focus-visible {
   border-radius:16px; background:var(--surface); box-shadow:var(--shadow-sm);
 }
 .favorite-card::before {
-  content:'“'; position:absolute; left:13px; top:4px; font-family:Georgia,serif;
+  content:'“'; position:absolute; left:7px; top:44px; font-family:Georgia,serif;
   font-size:42px; line-height:1; color:var(--border); pointer-events:none;
 }
 .favorite-content { padding-left:13px; font-family:var(--font); font-size:15px; line-height:1.85; color:var(--text); word-break:break-word; }
@@ -3522,8 +3575,61 @@ deepseek-chat"></textarea>
 <!-- FAVORITES MODAL -->
 <div class="modal-overlay" id="favoritesModal">
   <div class="modal favorites-modal">
-    <h2>收藏 <button onclick="closeModal('favoritesModal')">&#10005;</button></h2>
+    <h2>收藏 <button onclick="closeModal('favoritesModal')" aria-label="关闭收藏">&#10005;</button></h2>
+    <div class="favorite-toolbar">
+      <div class="tabs" id="favoriteTabs" role="group" aria-label="收藏分类">
+        <button class="tab" type="button" data-tab="all" onclick="switchFavoriteTab('all')">全部</button>
+        <button class="tab active" type="button" data-tab="assistant" onclick="switchFavoriteTab('assistant')">按助手</button>
+        <button class="tab" type="button" data-tab="folder" onclick="switchFavoriteTab('folder')">收藏夹</button>
+      </div>
+      <label class="favorite-search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="favoriteSearch" type="search" placeholder="搜索收藏、对话标题或备注" aria-label="搜索收藏" autocomplete="off" oninput="renderFavorites(true)">
+      </label>
+      <div class="favorite-nav" id="favoriteNav"></div>
+    </div>
     <div class="favorites-list" id="favoritesList"></div>
+  </div>
+</div>
+
+<!-- FAVORITE ORGANIZER -->
+<div class="modal-overlay" id="favoriteEditModal">
+  <div class="modal">
+    <h2>整理收藏 <button onclick="closeModal('favoriteEditModal')" aria-label="关闭">&#10005;</button></h2>
+    <form onsubmit="event.preventDefault(); saveFavoriteEdit()">
+      <div class="field">
+        <label for="favoriteEditFolder">收藏夹</label>
+        <div class="favorite-folder-picker">
+          <select id="favoriteEditFolder"></select>
+          <button class="btn" type="button" onclick="openFavoriteFolderEditor('', true)">新建</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="favoriteEditNote">我的备注（可选）</label>
+        <textarea id="favoriteEditNote" placeholder="为什么想留住这段回答？"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" onclick="closeModal('favoriteEditModal')">取消</button>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- FAVORITE FOLDER EDITOR -->
+<div class="modal-overlay" id="favoriteFolderEditModal">
+  <div class="modal">
+    <h2><span id="favoriteFolderEditTitle">新建收藏夹</span> <button onclick="closeModal('favoriteFolderEditModal')" aria-label="关闭">&#10005;</button></h2>
+    <form onsubmit="event.preventDefault(); saveFavoriteFolder()">
+      <div class="field">
+        <label for="favoriteFolderName">名称</label>
+        <input id="favoriteFolderName" type="text" maxlength="40" placeholder="例如：写给我的信" autocomplete="off" required>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn" onclick="closeModal('favoriteFolderEditModal')">取消</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -3649,6 +3755,7 @@ function defaultState() {
     conversations: {},   // { id: { id, title, created, msgCount, assistantId } } — NO messages
     activeConvId: null,
     favorites: [],
+    favoriteFolders: [],
     companionControl: { url: '', secret: '', useChatBackend: false, pushEnabled: false },
     lastLocalBackupTime: null,
     reasoningMode: 'auto',
@@ -4506,6 +4613,7 @@ async function exportLocalBackup() {
       reasoningEffort: state.reasoningEffort,
       conversations: filteredConvs,
       favorites: state.favorites || [],
+      favoriteFolders: state.favoriteFolders || [],
       lastLocalBackupTime: Date.now()
     }
   };
@@ -4536,7 +4644,7 @@ function importLocalBackup(event) {
       const backup = JSON.parse(e.target.result);
       const data = backup.data;
       if (!data) { alert('文件格式无效'); return; }
-      if (!confirm('导入将覆盖当前对话、助手、记忆、日记等数据（包括 API 配置），确定？')) return;
+      if (!confirm('导入将覆盖当前对话、助手、记忆、日记、收藏等数据（包括 API 配置），确定？')) return;
       state.providers = data.providers || {};
       state.providerOrder = data.providerOrder || state.providerOrder || defaultProviderOrder();
       state.apiKey = data.apiKey || state.apiKey;
@@ -4552,6 +4660,7 @@ function importLocalBackup(event) {
       state.reasoningEnabled = data.reasoningEnabled ?? false;
       state.reasoningEffort = data.reasoningEffort || 'auto';
       state.favorites = Array.isArray(data.favorites) ? data.favorites : [];
+      state.favoriteFolders = Array.isArray(data.favoriteFolders) ? data.favoriteFolders : [];
       state.lastLocalBackupTime = data.lastLocalBackupTime || state.lastLocalBackupTime || null;
 
       // Import assistants (v2) or migrate from v1
@@ -6697,6 +6806,10 @@ function ensureFavorites() {
   if (!Array.isArray(state.favorites)) state.favorites = [];
   return state.favorites;
 }
+function ensureFavoriteFolders() {
+  if (!Array.isArray(state.favoriteFolders)) state.favoriteFolders = [];
+  return state.favoriteFolders;
+}
 
 function favoriteKey(convId, msgIndex) {
   return `${convId}::${msgIndex}`;
@@ -6727,6 +6840,9 @@ function toggleFavorite(msgIndex) {
     msgIndex,
     assistantId: conv.assistantId || state.activeAssistantId || '',
     assistantName: asst?.name || 'AI 助手',
+    assistantColor: asst?.color || '#C9795E',
+    folderId: '',
+    note: '',
     conversationTitle: conv.title || state.conversations[conv.id]?.title || '未命名对话',
     model: msg.model || getModel(),
     content: msg.content || '',
@@ -6736,42 +6852,279 @@ function toggleFavorite(msgIndex) {
   showToast('已收藏回复');
 }
 
+// 保留原来一步收藏的操作，同时提供可选的收藏并整理入口。
+function organizeMessageFavorite(index) {
+  const conv = getActiveConv();
+  let f = ensureFavorites().find(x => x && x.convId === conv.id && Number(x.msgIndex) === Number(index));
+  if (!f) {
+    toggleFavorite(index);
+    f = ensureFavorites().find(x => x && x.convId === conv.id && Number(x.msgIndex) === Number(index));
+  }
+  closeMsgMenus();
+  if (f) openFavoriteEditor(String(f.id));
+}
+
 function formatFavoriteTime(ts) {
   if (!ts) return '';
   const d = new Date(ts);
   return d.toLocaleString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false });
 }
 
-function showFavorites() {
-  renderFavorites();
-  openModal('favoritesModal');
+let favoriteTab = 'assistant';
+let favoriteGroupKey = null; // null = 分类总览；空字符串 = 未分类。
+let editingFavoriteId = null;
+let editingFavoriteFolderId = null;
+let favoriteFolderFromEditor = false;
+
+function favoriteAttr(value) {
+  return esc(String(value ?? '')).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-function renderFavorites() {
-  const list = document.getElementById('favoritesList');
-  if (!list) return;
-  const favorites = ensureFavorites().slice().sort((a,b) => (b.savedAt || 0) - (a.savedAt || 0));
-  if (!favorites.length) {
-    list.innerHTML = '<div class="favorite-empty">还没有收藏的回复。<br>在助手消息的操作菜单里点“收藏回复”，摘录就会出现在这里。</div>';
-    return;
+function favoriteAssistantInfo(f) {
+  // 优先使用收藏时的助手 ID；旧收藏缺失 ID 时，尝试通过对话或唯一的助手名称恢复。
+  let id = f.assistantId || state.conversations[f.convId]?.assistantId || '';
+  if (!id && f.assistantName) {
+    const matches = Object.entries(state.assistants || {}).filter(([,a]) => a?.name === f.assistantName);
+    if (matches.length === 1) id = matches[0][0];
   }
-  list.innerHTML = favorites.map(f => {
-    const convExists = !!state.conversations[f.convId];
-    const title = state.conversations[f.convId]?.title || f.conversationTitle || '未命名对话';
-    const source = convExists ? `来自对话《${esc(title)}》` : `原对话已删除 · 《${esc(title)}》`;
-    return `<article class="favorite-card">
-      <div class="favorite-content">${renderMd(f.content || '')}</div>
-      <div class="favorite-meta">
-        <span>来自模型：${esc(f.model || '未知模型')}</span>
-        <span>${source}</span>
-        <span>收藏于 ${esc(formatFavoriteTime(f.savedAt))}</span>
-      </div>
-      <div class="favorite-actions">
-        <button class="favorite-action primary" ${convExists ? '' : 'disabled'} onclick="jumpToFavorite('${f.id}')">查看原对话</button>
-        <button class="favorite-action danger" onclick="removeFavorite('${f.id}')">取消收藏</button>
-      </div>
-    </article>`;
-  }).join('');
+  const a = id ? state.assistants[id] : null;
+  const safeColor = a?.color || f.assistantColor || '#9c958e';
+  return {
+    key: id ? 'id:' + id : 'legacy:' + (f.assistantName || ''),
+    name: a?.name || f.assistantName || '未知助手',
+    color: /^#[0-9a-f]{6}$/i.test(safeColor) ? safeColor : '#9c958e',
+    removed: !!id && !a
+  };
+}
+
+function favoriteFolderFor(f) {
+  if (!f.folderId) return null;
+  return ensureFavoriteFolders().find(folder => folder && typeof folder.name === 'string' && folder.id === f.folderId) || null;
+}
+
+function favoriteConversationTitle(f) {
+  return state.conversations[f.convId]?.title || f.conversationTitle || '未命名对话';
+}
+
+function favoriteMatchesSearch(f, terms) {
+  if (!terms.length) return true;
+  const haystack = [f.content, favoriteConversationTitle(f), f.conversationTitle, f.note,
+    favoriteAssistantInfo(f).name, f.assistantName, favoriteFolderFor(f)?.name, f.model]
+    .map(value => String(value || '').toLocaleLowerCase()).join('\n');
+  return terms.every(term => haystack.includes(term));
+}
+
+function favoriteAssistantIcon(info) {
+  return '<span class="favorite-group-icon assistant" style="background:' + info.color + '">' + esc(Array.from(info.name)[0] || '?') + '</span>';
+}
+
+const favoriteFolderIcon = '<span class="favorite-group-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h6l2 2h10v12H3z"/></svg></span>';
+const favoriteGroupArrow = '<svg class="favorite-group-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+
+function renderFavoriteGroupButton(key, name, count, icon, subtitle = '') {
+  return '<button type="button" class="favorite-group" data-key="' + favoriteAttr(key) + '" onclick="openFavoriteGroup(this.dataset.key)">' +
+    icon + '<span class="favorite-group-label"><strong>' + esc(name) + '</strong>' +
+    (subtitle ? '<small>' + esc(subtitle) + '</small>' : '') +
+    '</span><span class="favorite-group-count">' + count + ' 条</span>' + favoriteGroupArrow + '</button>';
+}
+
+function showFavorites() {
+  favoriteTab = 'assistant';
+  favoriteGroupKey = null;
+  document.getElementById('favoriteSearch').value = '';
+  renderFavorites(true);
+  openModal('favoritesModal', true);
+}
+
+function switchFavoriteTab(tab) {
+  if (!['all','assistant','folder'].includes(tab)) return;
+  favoriteTab = tab;
+  favoriteGroupKey = null;
+  renderFavorites(true);
+}
+
+function openFavoriteGroup(key) {
+  favoriteGroupKey = key;
+  renderFavorites(true);
+}
+
+function backFavoriteGroup() {
+  favoriteGroupKey = null;
+  renderFavorites(true);
+}
+
+function renderFavoriteCard(f, expandedIds) {
+  const asst = favoriteAssistantInfo(f);
+  const folder = favoriteFolderFor(f);
+  const convExists = !!state.conversations[f.convId];
+  const title = favoriteConversationTitle(f);
+  const source = convExists ? '来自对话《' + esc(title) + '》' : '原对话已删除 · 《' + esc(title) + '》';
+  const content = String(f.content || '');
+  const id = favoriteAttr(f.id);
+  const chars = Array.from(content.slice(0, 450));
+  const short = content.length <= 360 && chars.length <= 180 && content.split('\n').length <= 4;
+  const excerpt = short
+    ? '<div class="favorite-content">' + renderMd(content) + '</div>'
+    : '<details class="favorite-excerpt favorite-content" data-favorite-id="' + id + '"' + (expandedIds.has(String(f.id)) ? ' open' : '') + '><summary>' +
+      '<div class="favorite-preview">' + esc(chars.slice(0,220).join('') + (chars.length > 220 ? '…' : '')) + '</div>' +
+      '<span class="favorite-excerpt-toggle"><span class="favorite-expand">展开全文</span><span class="favorite-collapse">收起全文</span></span></summary>' +
+      '<div class="favorite-full-content">' + renderMd(content) + '</div></details>';
+  return '<article class="favorite-card"><div class="favorite-card-header">' + favoriteAssistantIcon(asst) +
+    '<strong>' + esc(asst.name) + (asst.removed ? '（已删除）' : '') + '</strong>' +
+    (folder ? '<span class="favorite-folder-label">' + esc(folder.name) + '</span>' : '') +
+    '</div>' + excerpt +
+    (f.note ? '<div class="favorite-note"><strong>我的备注</strong>' + esc(String(f.note)) + '</div>' : '') +
+    '<div class="favorite-meta"><span>来自模型：' + esc(f.model || '未知模型') + '</span><span>' + source + '</span><span>收藏于 ' + esc(formatFavoriteTime(f.savedAt)) + '</span></div>' +
+    '<div class="favorite-actions">' +
+    '<button class="favorite-action" data-id="' + id + '" onclick="openFavoriteEditor(this.dataset.id)">整理</button>' +
+    '<button class="favorite-action primary" ' + (convExists ? '' : 'disabled') + ' data-id="' + id + '" onclick="jumpToFavorite(this.dataset.id)">查看原对话</button>' +
+    '<button class="favorite-action danger" data-id="' + id + '" onclick="removeFavorite(this.dataset.id)">取消收藏</button></div></article>';
+}
+
+function renderFavorites(resetScroll = false) {
+  const list = document.getElementById('favoritesList');
+  const nav = document.getElementById('favoriteNav');
+  if (!list || !nav) return;
+  const oldScroll = resetScroll ? 0 : list.scrollTop;
+  const expanded = new Set(resetScroll ? [] : Array.from(list.querySelectorAll('details[open][data-favorite-id]'), el => el.dataset.favoriteId));
+  const search = document.getElementById('favoriteSearch');
+  const terms = String(search?.value || '').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const favorites = ensureFavorites().filter(f => f && typeof f === 'object').slice().sort((a,b) => (b.savedAt || 0) - (a.savedAt || 0));
+  const folders = ensureFavoriteFolders().filter(f => f && typeof f.id === 'string' && typeof f.name === 'string');
+  document.querySelectorAll('#favoriteTabs .tab').forEach(btn => {
+    const active = btn.dataset.tab === favoriteTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  const groups = new Map();
+  for (const f of favorites) {
+    const info = favoriteAssistantInfo(f);
+    if (!groups.has(info.key)) groups.set(info.key, { ...info, count:0 });
+    groups.get(info.key).count++;
+  }
+
+  // 如果取消收藏后某个助手已经没有条目，回到助手总览。
+  if (favoriteTab === 'assistant' && favoriteGroupKey !== null && !groups.has(favoriteGroupKey)) favoriteGroupKey = null;
+  if (favoriteTab === 'folder' && favoriteGroupKey !== null && favoriteGroupKey !== '' && !folders.some(f => f.id === favoriteGroupKey)) favoriteGroupKey = null;
+  const scoped = favoriteTab !== 'all' && favoriteGroupKey !== null;
+  const usedFolder = favoriteTab === 'folder' && scoped ? folders.find(f => f.id === favoriteGroupKey) : null;
+  if (search) search.placeholder = scoped ? '搜索当前分类' : '搜索收藏、对话标题或备注';
+
+  const results = favorites.filter(f => {
+    if (favoriteTab === 'assistant' && scoped && favoriteAssistantInfo(f).key !== favoriteGroupKey) return false;
+    if (favoriteTab === 'folder' && scoped && (favoriteFolderFor(f)?.id || '') !== favoriteGroupKey) return false;
+    return favoriteMatchesSearch(f, terms);
+  });
+  let label = '全部收藏 · ' + results.length + ' 条';
+  let actions = '';
+  let back = '';
+  if (terms.length && !scoped) label = '搜索结果 · ' + results.length + ' 条';
+  else if (favoriteTab === 'assistant') label = scoped
+    ? groups.get(favoriteGroupKey).name + ' · ' + results.length + ' 条'
+    : '按助手分类 · ' + groups.size + ' 位助手';
+  else if (favoriteTab === 'folder') label = scoped
+    ? (usedFolder?.name || '未分类') + ' · ' + results.length + ' 条'
+    : folders.length + ' 个收藏夹';
+  if (scoped) back = '<button type="button" class="favorite-action primary" onclick="backFavoriteGroup()">‹ 返回</button>';
+  if (favoriteTab === 'folder') {
+    if (usedFolder) {
+      const id = favoriteAttr(usedFolder.id);
+      actions = '<button type="button" class="favorite-action" data-id="' + id + '" onclick="openFavoriteFolderEditor(this.dataset.id)">重命名</button>' +
+        '<button type="button" class="favorite-action danger" data-id="' + id + '" onclick="deleteFavoriteFolder(this.dataset.id)">删除</button>';
+    } else if (!scoped) {
+      actions = '<button type="button" class="favorite-action primary" onclick="openFavoriteFolderEditor()">＋ 新建收藏夹</button>';
+    }
+  }
+  nav.innerHTML = back + '<span class="favorite-section-name">' + esc(label) + '</span>' + actions;
+
+  const empty = text => '<div class="favorite-empty">' + esc(text) + '</div>';
+  if (favoriteTab === 'assistant' && !scoped && !terms.length) {
+    // 已存在的助手按主页顺序排列；已删除／无法识别的助手保留在后方。
+    const order = Array.isArray(state.assistantOrder) ? state.assistantOrder.map(id => 'id:' + id) : [];
+    const rank = key => { const index = order.indexOf(key); return index < 0 ? 1e6 : index; };
+    const sorted = Array.from(groups.values()).sort((a,b) => rank(a.key) - rank(b.key));
+    list.innerHTML = sorted.map(g => renderFavoriteGroupButton(g.key, g.name, g.count, favoriteAssistantIcon(g), g.removed ? '助手已删除' : '')).join('') || empty('还没有收藏的回复。');
+  } else if (favoriteTab === 'folder' && !scoped && !terms.length) {
+    const unfiled = favorites.filter(f => !favoriteFolderFor(f)).length;
+    list.innerHTML = renderFavoriteGroupButton('', '未分类', unfiled, favoriteFolderIcon) +
+      folders.map(folder => renderFavoriteGroupButton(folder.id, folder.name, favorites.filter(f => favoriteFolderFor(f)?.id === folder.id).length, favoriteFolderIcon)).join('');
+  } else {
+    list.innerHTML = results.map(f => renderFavoriteCard(f, expanded)).join('') ||
+      empty(terms.length ? '没有找到匹配的收藏。' : scoped ? '这里还没有收藏。' : '还没有收藏的回复。');
+  }
+  list.scrollTop = oldScroll;
+}
+
+function fillFavoriteFolderPicker(selected) {
+  const picker = document.getElementById('favoriteEditFolder');
+  picker.innerHTML = '<option value="">未分类</option>' +
+    ensureFavoriteFolders().filter(f => f && typeof f.id === 'string' && typeof f.name === 'string')
+      .map(folder => '<option value="' + favoriteAttr(folder.id) + '">' + esc(folder.name) + '</option>').join('');
+  picker.value = ensureFavoriteFolders().some(f => f && f.id === selected) ? selected : '';
+}
+
+function openFavoriteEditor(id) {
+  const f = ensureFavorites().find(x => x && String(x.id) === id);
+  if (!f) return;
+  editingFavoriteId = id;
+  fillFavoriteFolderPicker(favoriteFolderFor(f)?.id || '');
+  document.getElementById('favoriteEditNote').value = String(f.note || '');
+  openModal('favoriteEditModal', true);
+}
+
+function saveFavoriteEdit() {
+  const f = ensureFavorites().find(x => x && String(x.id) === editingFavoriteId);
+  if (!f) { closeModal('favoriteEditModal'); return; }
+  const folderId = document.getElementById('favoriteEditFolder').value;
+  f.folderId = ensureFavoriteFolders().some(folder => folder && folder.id === folderId) ? folderId : '';
+  f.note = document.getElementById('favoriteEditNote').value.trim();
+  saveState();
+  closeModal('favoriteEditModal');
+  renderFavorites();
+  showToast('收藏已整理');
+}
+
+function openFavoriteFolderEditor(id = '', fromEditor = false) {
+  const folder = ensureFavoriteFolders().find(x => x && x.id === id);
+  if (id && !folder) return;
+  editingFavoriteFolderId = folder?.id || null;
+  favoriteFolderFromEditor = fromEditor;
+  document.getElementById('favoriteFolderEditTitle').textContent = folder ? '重命名收藏夹' : '新建收藏夹';
+  document.getElementById('favoriteFolderName').value = folder?.name || '';
+  openModal('favoriteFolderEditModal', true);
+}
+
+function saveFavoriteFolder() {
+  const name = document.getElementById('favoriteFolderName').value.trim();
+  if (!name) { alert('请输入收藏夹名称'); return; }
+  const folders = ensureFavoriteFolders();
+  if (name === '未分类' || folders.some(f => f && f.id !== editingFavoriteFolderId && String(f.name || '').toLocaleLowerCase() === name.toLocaleLowerCase())) {
+    alert('这个收藏夹名称已存在'); return;
+  }
+  let folder = folders.find(f => f && f.id === editingFavoriteFolderId);
+  if (folder) folder.name = name;
+  else {
+    folder = {id:'folder_' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '_' + Math.random().toString(36).slice(2)), name};
+    folders.push(folder);
+  }
+  saveState();
+  closeModal('favoriteFolderEditModal');
+  if (favoriteFolderFromEditor) fillFavoriteFolderPicker(folder.id);
+  renderFavorites();
+  showToast(editingFavoriteFolderId ? '收藏夹已重命名' : '收藏夹已创建');
+}
+
+function deleteFavoriteFolder(id) {
+  const folders = ensureFavoriteFolders();
+  const index = folders.findIndex(f => f && f.id === id);
+  if (index < 0) return;
+  if (!confirm('删除收藏夹「' + folders[index].name + '」？其中的收藏和备注将保留在未分类中。')) return;
+  folders.splice(index,1);
+  for (const f of ensureFavorites()) if (f && f.folderId === id) f.folderId = '';
+  if (favoriteTab === 'folder' && favoriteGroupKey === id) favoriteGroupKey = null;
+  saveState();
+  renderFavorites(true);
+  showToast('收藏夹已删除，收藏仍保留');
 }
 
 function removeFavorite(id) {
@@ -6857,6 +7210,9 @@ function toggleMsgMenu(index, event) {
     </button>
     <button class="conv-context-menu-item" onclick="toggleFavorite(${index}); closeMsgMenus();">
       <span class="ctx-icon">&#9734;</span>${isMessageFavorited(index) ? '取消收藏' : '收藏回复'}
+    </button>
+    <button class="conv-context-menu-item" onclick="organizeMessageFavorite(${index});">
+      <span class="ctx-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h6l2 2h10v12H3z"/></svg></span>${isMessageFavorited(index) ? '整理收藏' : '收藏并整理'}
     </button>` : ''}
     <div class="conv-context-sep"></div>
     <button class="conv-context-menu-item" onclick="startBulkDeleteMode(${index});">
