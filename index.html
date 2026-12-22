@@ -5744,6 +5744,15 @@ function editArchiveEntry(card, asst, kind, id) {
 function archiveWriteRefs(message, kind) {
   return (Array.isArray(message?.archiveWrites) ? message.archiveWrites : []).filter(ref => ref && ref.kind === kind);
 }
+// 历史消息仅回传已成功保存的类型回执，不读取记忆/日记正文、标题或条目 ID。
+function archiveWriteReceipt(message) {
+  if (message?.role !== 'assistant') return '';
+  const memory = archiveWriteRefs(message, 'memory').length > 0;
+  const diary = archiveWriteRefs(message, 'diary').length > 0;
+  return memory && diary ? '[Memory saved. Diary saved.]'
+    : memory ? '[Memory saved.]'
+    : diary ? '[Diary saved.]' : '';
+}
 function archiveCostText(message, kind) {
   const u = message.archiveCosts?.[kind];
   if (!u || u.pending) {
@@ -8460,13 +8469,17 @@ async function sendMessage() {
     }
 
     // Apply this assistant's context length limit (0 = unlimited)
-    let historyMsgs = conv.messages.filter(m => m !== assistantMsg && !m.deleted && !(m.role === 'assistant' && m.archiveWrites?.length && !m.content && !getMessageImages(m).length));
+    // 只有写入成功回执、没有普通回复的历史消息也要发送，避免助手误以为没保存。
+    let historyMsgs = conv.messages.filter(m => m !== assistantMsg && !m.deleted && !(m.role === 'assistant' && m.archiveWrites?.length && !m.content && !getMessageImages(m).length && !archiveWriteReceipt(m)));
     if (asstContextLen > 0 && historyMsgs.length > asstContextLen) {
       historyMsgs = historyMsgs.slice(-asstContextLen);
     }
     for (let mi = 0; mi < historyMsgs.length; mi++) {
       const m = historyMsgs[mi];
       let content = m.content;
+      // 回执只在组装请求时追加，保持显示内容、收藏、本地备份和原始消息不变。
+      const receipt = archiveWriteReceipt(m);
+      if (receipt) content = content ? content + '\n\n' + receipt : receipt;
       // Append stored timestamp to every user message (if enabled)
       if (m.role === 'user' && m.ts && state.timestampEnabled !== false) {
         content = content + `\n\n[当前时间: ${m.ts}]`;
