@@ -1380,10 +1380,32 @@ button.msg-status-dot:focus-visible {
 }
 
 /* ========== THINKING BLOCK ========== */
-.thinking-block {
-  margin-bottom: 10px;
-  padding-left: 16px;
+.message-details {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 6px;
 }
+.message-detail-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.message-detail-buttons::-webkit-scrollbar { display: none; }
+.message-detail-buttons .thinking-toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 26px;
+}
+.message-detail-buttons .thinking-toggle.open {
+  background: var(--surface3);
+  color: var(--text2);
+}
+.message-detail-panels { min-width: 0; max-width: 100%; }
 .thinking-toggle {
   display: inline-flex;
   align-items: center;
@@ -1430,27 +1452,13 @@ button.msg-status-dot:focus-visible {
   animation: msgIn 0.2s ease-out;
 }
 
-.msg-assistant-body .thinking-block {
-  padding-left: 0;
-  margin-bottom: 6px;
-}
-.msg-assistant-body .thinking-toggle {
-  margin-left: 0;
-}
-.msg-assistant-body .thinking-content {
-  max-width: 100%;
-}
-
-.chat-bubble-col .thinking-block {
-  padding-left: 0;
-  margin-bottom: 4px;
-}
-.chat-bubble-col .thinking-toggle {
-  margin-left: 0;
-}
+.msg-assistant-body .thinking-content,
 .chat-bubble-col .thinking-content {
   max-width: 100%;
+  overflow-wrap: anywhere;
 }
+.chat-bubble-col .message-details { margin-bottom: 0; }
+.message-details .archive-action-content { white-space: normal; }
 .thinking-content strong {
   color: var(--text);
   font-weight: 600;
@@ -1463,7 +1471,6 @@ button.msg-status-dot:focus-visible {
   font-size: 0.95em;
 }
 .thinking-streaming {
-  display: block;
   border-left: 2px solid var(--accent);
   background: var(--accent-dim);
 }
@@ -5764,10 +5771,12 @@ function archiveCostText(message, kind) {
   if (!known) return '追加请求费：未返回';
   return '追加请求费：' + (u.estimated || u.partial ? '≈' : '') + '$' + u.cost.toFixed(5) + (u.partial ? '（部分）' : '');
 }
-function renderArchiveWriteBlocks(message, index) {
-  return ['memory','diary'].map(kind => {
+// 展开状态仅存在于当前页面，不修改消息数据或备份。每条消息只允许展开一个面板。
+const messageDetailSelection = new WeakMap();
+function renderArchiveWriteDetails(message, index) {
+  return ['memory','diary'].flatMap(kind => {
     const refs = archiveWriteRefs(message, kind);
-    if (!refs.length) return '';
+    if (!refs.length) return [];
     const id = 'archive-' + kind + '-' + index;
     const label = kind === 'memory' ? '已添加记忆' : '已写入日记';
     const entries = refs.map(ref => {
@@ -5777,30 +5786,68 @@ function renderArchiveWriteBlocks(message, index) {
         (kind === 'diary' && entry.title ? '<div class="archive-card-title">' + esc(entry.title) + '</div>' : '') +
         '<div class="archive-action-text">' + esc(entry.content) + '</div><div class="archive-date">' + esc(archiveEntryDate(entry.createdAt)) + '</div></div>';
     }).join('');
-    return '<div class="thinking-block archive-action-block" data-archive-kind="' + kind + '"><button type="button" class="thinking-toggle archive-action-toggle" aria-expanded="false" aria-controls="' + id + '" onclick="toggleArchiveWrite(this)">' + label + (refs.length > 1 ? ' · ' + refs.length + ' 条' : '') + '<span class="arrow">&#9662;</span></button><div class="thinking-content archive-action-content" id="' + id + '">' + entries + '<div class="archive-action-cost" title="写入后额外发起的请求费用，已计入消息总费用；首轮写入参数与普通回复共用计费，无法单独拆分。">' + esc(archiveCostText(message, kind)) + '</div></div></div>';
-  }).join('');
+    const html = entries + '<div class="archive-action-cost" title="写入后额外发起的请求费用，已计入消息总费用；首轮写入参数与普通回复共用计费，无法单独拆分。">' + esc(archiveCostText(message, kind)) + '</div>';
+    return [{kind, id, label: label + (refs.length > 1 ? ' · ' + refs.length + ' 条' : ''), html, panelClass:' archive-action-content', buttonClass:' archive-action-toggle'}];
+  });
 }
-function toggleArchiveWrite(button) {
-  const content = button.nextElementSibling;
-  if (!content) return;
-  const open = !content.classList.contains('open');
-  content.classList.toggle('open', open); button.classList.toggle('open', open); button.setAttribute('aria-expanded', String(open));
+function thinkingDetail(index, thinking, streaming = false) {
+  return {kind:'thinking', id:'thinking-' + index, label:streaming ? '思考中...' : '思考过程', html:renderMd(thinking), panelClass:streaming ? ' thinking-streaming' : '', buttonClass:''};
+}
+function detailButton(detail, selected) {
+  const open = detail.kind === selected;
+  return '<button type="button" class="thinking-toggle' + detail.buttonClass + (open ? ' open' : '') + '" data-detail-kind="' + detail.kind + '" aria-expanded="' + open + '" aria-controls="' + detail.id + '" onclick="toggleMessageDetail(this)"><span class="detail-toggle-label">' + esc(detail.label) + '</span><span class="arrow" aria-hidden="true">&#9662;</span></button>';
+}
+function detailPanel(detail, selected) {
+  return '<div class="thinking-content' + detail.panelClass + (detail.kind === selected ? ' open' : '') + '" data-detail-kind="' + detail.kind + '" id="' + detail.id + '">' + detail.html + '</div>';
+}
+function renderMessageDetails(message, index, options = {}) {
+  const details = renderArchiveWriteDetails(message, index);
+  if (message.thinking) details.unshift(thinkingDetail(index, message.thinking, !!options.streaming));
+  if (!details.length) return '';
+  const selected = options.selected ?? messageDetailSelection.get(message) ?? '';
+  return '<div class="message-details" data-message-index="' + index + '"><div class="message-detail-buttons" role="group" aria-label="消息详情">' +
+    details.map(d => detailButton(d, selected)).join('') + '</div><div class="message-detail-panels">' +
+    details.map(d => detailPanel(d, selected)).join('') + '</div></div>';
+}
+function setMessageDetailOpen(group, selected) {
+  group.querySelectorAll('.message-detail-buttons > .thinking-toggle').forEach(button => {
+    const open = button.dataset.detailKind === selected;
+    button.classList.toggle('open', open);
+    button.setAttribute('aria-expanded', String(open));
+  });
+  group.querySelectorAll('.message-detail-panels > .thinking-content').forEach(panel => {
+    panel.classList.toggle('open', panel.dataset.detailKind === selected);
+  });
+}
+function toggleMessageDetail(button) {
+  const group = button.closest('.message-details');
+  if (!group) return;
+  const selected = button.classList.contains('open') ? '' : button.dataset.detailKind;
+  const message = getActiveConv().messages[Number(group.dataset.messageIndex)];
+  if (message) messageDetailSelection.set(message, selected);
+  setMessageDetailOpen(group, selected);
 }
 function refreshArchiveWriteBlocks(index, message) {
   const el = document.querySelector('#messages .msg[data-index="' + index + '"]');
-  if (!el) return;
-  const parent = el.querySelector('.msg-assistant-body, .chat-bubble-col');
+  const parent = el?.querySelector('.msg-assistant-body, .chat-bubble-col');
   if (!parent) return;
-  const opened = new Set([...parent.querySelectorAll('.archive-action-block')].filter(b => b.querySelector('.archive-action-content.open')).map(b=>b.dataset.archiveKind));
-  parent.querySelectorAll('.archive-action-block').forEach(b => b.remove());
-  const temp = document.createElement('div'); temp.innerHTML = renderArchiveWriteBlocks(message, index);
-  const anchor = parent.querySelector('.thinking-block:not(.archive-action-block)');
-  const fragment = document.createDocumentFragment();
-  while(temp.firstChild) fragment.appendChild(temp.firstChild);
-  if (anchor) anchor.after(fragment); else parent.prepend(fragment);
-  parent.querySelectorAll('.archive-action-block').forEach(b => {
-    if (opened.has(b.dataset.archiveKind)) toggleArchiveWrite(b.querySelector('.archive-action-toggle'));
-  });
+  const group = parent.querySelector('.message-details');
+  if (!message.archiveWrites?.length && !group?.querySelector('.archive-action-toggle')) return;
+  const openPanel = group?.querySelector('.message-detail-panels > .thinking-content.open');
+  const selected = openPanel?.dataset.detailKind ?? messageDetailSelection.get(message) ?? '';
+  const streaming = !!group?.querySelector('.thinking-streaming');
+  const scroll = openPanel?.scrollTop ?? 0;
+  const rowScroll = group?.querySelector('.message-detail-buttons')?.scrollLeft ?? 0;
+  const focusedKind = group?.contains(document.activeElement) ? document.activeElement.dataset.detailKind : '';
+  const temp = document.createElement('div');
+  temp.innerHTML = renderMessageDetails(message, index, {selected,streaming});
+  const next = temp.firstElementChild;
+  if (!next) { group?.remove(); return; }
+  if (group) group.replaceWith(next); else parent.prepend(next);
+  const nextPanel = next.querySelector('.message-detail-panels > .thinking-content.open');
+  if (nextPanel) nextPanel.scrollTop = scroll;
+  next.querySelector('.message-detail-buttons').scrollLeft = rowScroll;
+  if (focusedKind) [...next.querySelectorAll('.thinking-toggle')].find(b => b.dataset.detailKind === focusedKind)?.focus({preventScroll:true});
 }
 function refreshVisibleArchiveBlocks() {
   const conv = state._activeConvData;
@@ -6805,8 +6852,7 @@ function renderChatMessages() {
           <div class="chat-bubble-col" id="msgContent-${i}">${imgHtml}${bubble}</div>
         </div>`;
     } else {
-      const thinkingHtml = m.thinking ? renderThinkingBlock(i, m.thinking) : '';
-      const archiveHtml = renderArchiveWriteBlocks(m, i);
+      const detailsHtml = renderMessageDetails(m, i);
       const archiveTotal = m.archiveWrites?.length && m.usage?.cost != null ? '<div class="archive-chat-cost">总费用 $' + Number(m.usage.cost).toFixed(5) + '</div>' : '';
       const bubbles = splitChatBubbles(m.content);
       const bubbleHtml = bubbles.map((b, bi) =>
@@ -6817,7 +6863,7 @@ function renderChatMessages() {
       return `${timeHtml}
         <div class="msg chat-group asst" data-index="${i}">
           ${bulkCheck}
-          <div class="chat-bubble-col" id="msgContent-${i}">${thinkingHtml}${archiveHtml}${bubbleHtml}${archiveTotal}</div>
+          <div class="chat-bubble-col" id="msgContent-${i}">${detailsHtml}${bubbleHtml}${archiveTotal}</div>
           ${bubbles.length ? '' : menuBtn}
         </div>`;
     }
@@ -6900,9 +6946,8 @@ function renderRoleplayMessages() {
       metaParts = parts.join('');
     }
 
-    // Thinking block (collapsed by default). Use the same Markdown renderer as assistant replies.
-    const thinkingHtml = m.thinking ? renderThinkingBlock(i, m.thinking) : '';
-    const archiveHtml = renderArchiveWriteBlocks(m, i);
+    // 思考、记忆、日记共用一排按钮和互斥展开面板。
+    const detailsHtml = m.role === 'assistant' ? renderMessageDetails(m, i) : '';
 
     // The "..." button
     const menuBtn = `<button class="msg-inline-menu" onclick="toggleMsgMenu(${i}, event)">&#8943;</button>`;
@@ -6953,8 +6998,7 @@ function renderRoleplayMessages() {
           <div class="msg-assistant-main">
             ${statusDot}
             <div class="msg-assistant-body">
-              ${thinkingHtml}
-              ${archiveHtml}
+              ${detailsHtml}
               <div class="msg-content" id="msgContent-${i}">${contentHtml}</div>
             </div>
           </div>
@@ -6975,14 +7019,6 @@ function renderRoleplayMessages() {
     const remaining = cacheState.ttlMs - elapsed;
     updateModelDots(remaining > 0);
   }
-}
-
-function toggleThinking(index) {
-  const content = document.getElementById('thinking-' + index);
-  if (!content) return;
-  const toggle = content.previousElementSibling;
-  content.classList.toggle('open');
-  if (toggle) toggle.classList.toggle('open');
 }
 
 // ============ MESSAGE EDITING ============
@@ -7863,20 +7899,6 @@ function editableToPlainText(root) {
   return out.replace(/\u00a0/g, ' ').replace(/\n$/g, '');
 }
 
-function renderThinkingBlock(index, thinking, options = {}) {
-  const label = options.label || '思考过程';
-  const open = options.open ? ' open' : '';
-  const streaming = options.streaming ? ' thinking-streaming' : '';
-  const content = renderMd(thinking);
-  return `
-    <div class="thinking-block">
-      <div class="thinking-toggle${open}" onclick="toggleThinking(${index})">
-        ${esc(label)}
-        <span class="arrow">&#9662;</span>
-      </div>
-      <div class="thinking-content${open}${streaming}" id="thinking-${index}">${content}</div>
-    </div>`;
-}
 // ============ IMAGE HANDLING ============
 let pendingImages = [];
 let pendingImageLoads = 0;
@@ -8733,7 +8755,20 @@ async function sendMessage() {
   setStreamingUI(false);
 }
 
+function finishStreamingThinking(index) {
+  const el = document.querySelector('#messages .msg[data-index="' + index + '"]');
+  const group = el?.querySelector('.message-details');
+  const panel = group?.querySelector('.thinking-content.thinking-streaming[data-detail-kind="thinking"]');
+  if (!panel) return;
+  panel.classList.remove('thinking-streaming');
+  const button = group.querySelector('.thinking-toggle[data-detail-kind="thinking"]');
+  if (button) button.querySelector('.detail-toggle-label').textContent = '思考过程';
+  // 正文开始时仅收起自动展开的思考；用户手动展开时尊重其选择。
+  const message = getActiveConv().messages[index];
+  if (panel.classList.contains('open') && messageDetailSelection.get(message) !== 'thinking') setMessageDetailOpen(group, '');
+}
 function renderStreamingMessage(index, content) {
+  finishStreamingThinking(index);
   if (isChatConvActive()) return renderStreamingChat(index, content);
   const container = document.getElementById('messages');
   const el = container.querySelector(`.msg[data-index="${index}"]`);
@@ -8743,14 +8778,6 @@ function renderStreamingMessage(index, content) {
       contentEl.innerHTML = renderMd(content);
       contentEl.classList.add('streaming-cursor');
     }
-    // Collapse thinking when content starts streaming
-    const thinkingContent = el.querySelector('.thinking-block:not(.archive-action-block) .thinking-content');
-    if (thinkingContent && thinkingContent.classList.contains('thinking-streaming')) {
-      thinkingContent.classList.remove('thinking-streaming');
-      thinkingContent.classList.remove('open');
-      const toggle = el.querySelector('.thinking-block:not(.archive-action-block) .thinking-toggle');
-      if (toggle) toggle.classList.remove('open');
-    }
   }
   container.scrollTop = container.scrollHeight;
 }
@@ -8758,27 +8785,33 @@ function renderStreamingMessage(index, content) {
 function renderStreamingThinking(index, thinking) {
   const container = document.getElementById('messages');
   const el = container.querySelector(`.msg[data-index="${index}"]`);
-  if (!el) return;
-
-  // Create or update thinking block
-  let thinkingBlock = el.querySelector('.thinking-block:not(.archive-action-block)');
-  if (!thinkingBlock) {
-    // Roleplay messages have .msg-content; chat-mode bubbles use .chat-bubble-col.
-    const contentEl = el.querySelector('.msg-content');
-    const chatCol = el.querySelector('.chat-bubble-col');
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = renderThinkingBlock(index, '', { label: '思考中...', open: true, streaming: true }).trim();
-    thinkingBlock = wrapper.firstElementChild;
-    if (contentEl) (el.querySelector('.archive-action-block') || contentEl).before(thinkingBlock);
-    else if (chatCol) chatCol.prepend(thinkingBlock);
-    else return;
+  const parent = el?.querySelector('.msg-assistant-body, .chat-bubble-col');
+  const message = getActiveConv().messages[index];
+  if (!parent || !message) return;
+  let group = parent.querySelector('.message-details');
+  let panel = group?.querySelector('.thinking-content[data-detail-kind="thinking"]');
+  if (!panel) {
+    // 即使记忆/日记先出现，后来出现的思考也始终插在第一位。
+    const detail = thinkingDetail(index, thinking, true);
+    const selected = messageDetailSelection.has(message)
+      ? messageDetailSelection.get(message)
+      : (group?.querySelector('.thinking-toggle.open')?.dataset.detailKind || 'thinking');
+    if (!group) {
+      const temp = document.createElement('div');
+      temp.innerHTML = renderMessageDetails(message, index, {selected,streaming:true});
+      group = temp.firstElementChild;
+      if (!group) return;
+      parent.prepend(group);
+    } else {
+      group.querySelector('.message-detail-buttons').insertAdjacentHTML('afterbegin', detailButton(detail, selected));
+      group.querySelector('.message-detail-panels').insertAdjacentHTML('afterbegin', detailPanel(detail, selected));
+      setMessageDetailOpen(group, selected);
+    }
+    panel = group.querySelector('.thinking-content[data-detail-kind="thinking"]');
   }
-
-  const thinkingContent = thinkingBlock.querySelector('.thinking-content');
-  if (thinkingContent) {
-    thinkingContent.innerHTML = renderMd(thinking);
-    // Keep scrolled to bottom during streaming
-    thinkingContent.scrollTop = thinkingContent.scrollHeight;
+  if (panel) {
+    panel.innerHTML = renderMd(thinking);
+    if (panel.classList.contains('open')) panel.scrollTop = panel.scrollHeight;
   }
   container.scrollTop = container.scrollHeight;
 }
